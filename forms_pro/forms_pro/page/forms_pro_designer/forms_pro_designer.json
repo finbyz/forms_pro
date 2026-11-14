@@ -1,0 +1,17 @@
+{
+ "doctype": "Page",
+ "name": "forms-pro-designer",
+ "page_name": "forms-pro-designer",
+ "title": "Forms designer",
+ "module": "Forms Pro",
+ "standard": "Yes",
+ "system_page": 0,
+ "roles": [
+  {
+   "role": "System Manager"
+  },
+  {
+   "role": "Forms Pro User"
+  }
+ ]
+}
