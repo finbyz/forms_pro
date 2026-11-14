@@ -12,6 +12,7 @@
   "title",
   "target_doctype",
   "linked_team_id",
+  "folder",
   "settings_section",
   "login_required",
   "allow_incomplete",
@@ -27,6 +28,8 @@
   "status",
   "access_mode",
   "record_strategy",
+  "match_field",
+  "stylesheet_url",
   "naming_pattern",
   "create_target_fields",
   "success_mode",
@@ -162,6 +165,18 @@
    "default": "Create New"
   },
   {
+   "fieldname": "match_field",
+   "fieldtype": "Data",
+   "label": "Match Existing Records By",
+   "description": "Target field used by Update Existing. Lead forms always match by email_id."
+  },
+  {
+   "fieldname": "stylesheet_url",
+   "fieldtype": "Data",
+   "label": "Stylesheet URL",
+   "description": "Public HTTP(S) stylesheet loaded inside the published form and website embed."
+  },
+  {
    "fieldname": "naming_pattern",
    "fieldtype": "Data",
    "label": "Record Name Pattern",
@@ -214,6 +229,14 @@
    "label": "Success Redirect URL",
    "options": "URL",
    "depends_on": "eval:doc.success_mode=='Redirect to External URL'"
+  },
+  {
+   "fieldname": "folder",
+   "fieldtype": "Link",
+   "label": "Folder",
+   "options": "FP Form Folder",
+   "search_index": 1,
+   "in_list_view": 1
   }
  ],
  "grid_page_length": 50,
