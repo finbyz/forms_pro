@@ -197,12 +197,29 @@ export const useManageForm = defineStore("manageForm", () => {
     }
   }
 
+  async function reloadFormData() {
+    if (!currentFormId.value) return;
+    try {
+      const res = await createResource({
+        url: "forms_pro.api.form.get_form_for_view",
+        params: { form_id: currentFormId.value },
+        auto: false,
+      }).fetch();
+      if (res && routeData.state) {
+        routeData.state.data = res;
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  }
+
   return {
     initialize,
     addAccess,
     setPermission,
     removeAccess,
     togglePublish,
+    reloadFormData,
     isTogglingPublish,
     userHasShareAccess,
     formOwner,

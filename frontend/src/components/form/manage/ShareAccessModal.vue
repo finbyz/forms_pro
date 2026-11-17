@@ -24,8 +24,9 @@ const effectiveTeamId = computed(() => {
 
 // Inline Add Member state
 const showInlineAdd = ref(false);
-const activeAddMode = ref<"existing" | "invite">("existing");
+const activeAddMode = ref<"existing" | "invite" | "team">("existing");
 const selectedExistingUser = ref("");
+const selectedTeamId = ref("");
 const inviteEmail = ref("");
 const isSubmitting = ref(false);
 
@@ -39,16 +40,28 @@ const availableUsersResource = createResource({
     },
 });
 
+const availableTeamsResource = createResource({
+    url: "forms_pro.api.team.get_teams_for_team_addition",
+    auto: false,
+    makeParams() {
+        return {
+            team_id: effectiveTeamId.value,
+        };
+    },
+});
+
 watch(open, (isOpen) => {
     if (isOpen) {
         showInlineAdd.value = false;
         selectedExistingUser.value = "";
+        selectedTeamId.value = "";
         inviteEmail.value = "";
         selectedUsers.value = [];
         const teamId = effectiveTeamId.value;
         if (teamId) {
             teamStore.initialize(teamId);
             availableUsersResource.fetch({ team_id: teamId });
+            availableTeamsResource.fetch({ team_id: teamId });
         }
     }
 });
@@ -60,6 +73,12 @@ const existingUserOptions = computed(() => {
         label: `${u.label} (${u.email})`,
         value: u.email,
     }));
+});
+
+const availableTeams = computed(() => {
+    const data = availableTeamsResource.data;
+    if (!Array.isArray(data)) return [];
+    return data;
 });
 
 const sharedAccessUsers = computed(() => manageFormStore.sharedAccessUsers);
@@ -130,6 +149,49 @@ async function handleAddExistingUser(alsoGrantAccess: boolean = false) {
                 selectedUsers.value.push(userEmail);
             }
             toast.success("Team member added and selected for access");
+        }
+    } catch (err: any) {
+        console.error(err);
+    } finally {
+        isSubmitting.value = false;
+    }
+}
+
+async function handleAddTeam(alsoGrantAccess: boolean = false) {
+    if (!selectedTeamId.value || !effectiveTeamId.value) return;
+    isSubmitting.value = true;
+
+    try {
+        const res = await teamStore.addTeamToTeam(
+            selectedTeamId.value,
+            effectiveTeamId.value,
+            undefined,
+            manageFormStore.currentFormId,
+            alsoGrantAccess
+        );
+        selectedTeamId.value = "";
+        showInlineAdd.value = false;
+
+        await teamStore.teamMembersResource.fetch({ team_id: effectiveTeamId.value });
+        await availableUsersResource.fetch({ team_id: effectiveTeamId.value });
+        await availableTeamsResource.fetch({ team_id: effectiveTeamId.value });
+
+        if (res?.assigned_team_names && manageFormStore.formData) {
+            manageFormStore.formData.linked_team_name = res.assigned_team_names;
+        }
+        manageFormStore.reloadFormData();
+
+        if (alsoGrantAccess) {
+            manageFormStore.formAccessResource.reload();
+            open.value = false;
+        } else {
+            if (res.added_users && res.added_users.length) {
+                res.added_users.forEach((email: string) => {
+                    if (!selectedUsers.value.includes(email)) {
+                        selectedUsers.value.push(email);
+                    }
+                });
+            }
         }
     } catch (err: any) {
         console.error(err);
@@ -252,6 +314,18 @@ async function handleSendInvitation() {
                         >
                             Invite by Email
                         </button>
+                        <button
+                            type="button"
+                            class="px-2.5 py-1 text-xs font-medium rounded-md transition-colors"
+                            :class="
+                                activeAddMode === 'team'
+                                    ? 'bg-surface-white text-ink-gray-9 shadow-sm'
+                                    : 'text-ink-gray-6 hover:text-ink-gray-9'
+                            "
+                            @click="activeAddMode = 'team'"
+                        >
+                            Add Team
+                        </button>
                     </div>
 
                     <!-- System User Mode -->
@@ -297,6 +371,54 @@ async function handleSendInvitation() {
                                 :loading="isSubmitting"
                                 :disabled="!selectedExistingUser || isSubmitting"
                                 @click="handleAddExistingUser(true)"
+                            >
+                                Add & Grant Access
+                            </Button>
+                        </div>
+                    </div>
+
+                    <!-- Add Team Mode -->
+                    <div v-else-if="activeAddMode === 'team'" class="flex flex-col gap-2.5">
+                        <div class="space-y-1">
+                            <label class="text-xs font-medium text-ink-gray-7">Select Team</label>
+                            <select
+                                v-model="selectedTeamId"
+                                class="w-full px-3 py-2 border border-outline-gray-2 rounded-lg text-sm bg-surface-white focus:outline-none focus:ring-2 focus:ring-primary-500"
+                            >
+                                <option value="" disabled>Select a team to add...</option>
+                                <option
+                                    v-for="t in availableTeams"
+                                    :key="t.name"
+                                    :value="t.name"
+                                >
+                                    {{ t.team_name }} ({{ t.new_members_count }} new of {{ t.total_members }} member{{ t.total_members === 1 ? '' : 's' }})
+                                </option>
+                            </select>
+                            <p
+                                v-if="availableTeams.length === 0 && !availableTeamsResource.loading"
+                                class="text-xs text-ink-gray-5 italic pt-1"
+                            >
+                                No other teams found in the system.
+                            </p>
+                        </div>
+                        <div class="flex items-center gap-2 pt-1">
+                            <Button
+                                variant="solid"
+                                size="sm"
+                                icon-left="plus"
+                                :loading="isSubmitting"
+                                :disabled="!selectedTeamId || isSubmitting"
+                                @click="handleAddTeam(false)"
+                            >
+                                Add to Team
+                            </Button>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                icon-left="check"
+                                :loading="isSubmitting"
+                                :disabled="!selectedTeamId || isSubmitting"
+                                @click="handleAddTeam(true)"
                             >
                                 Add & Grant Access
                             </Button>

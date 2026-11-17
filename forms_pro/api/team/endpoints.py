@@ -2,9 +2,9 @@
 
 Two roles: Admin and Member.
 
-  * Member — can see the team and its forms.
-  * Admin  — everything a member can do, plus rename the team and manage members.
-  * Owner  — always an Admin, cannot be removed or demoted.
+  * Member - can see the team and its forms.
+  * Admin  - everything a member can do, plus rename the team and manage members.
+  * Owner  - always an Admin, cannot be removed or demoted.
 
 Authorisation goes through forms_pro.utils.team_access rather than
 frappe.has_permission, because the `Forms Pro User` role grants doctype-level
@@ -16,6 +16,7 @@ from frappe import _
 from frappe.core.api.user_invitation import invite_by_email
 from frappe.core.doctype.user_invitation.user_invitation import UserInvitation
 
+from forms_pro.api.user import get_user
 from forms_pro.forms_pro.doctype.fp_team.fp_team import (
     ROLE_ADMIN,
     ROLE_MEMBER,
@@ -64,7 +65,7 @@ def get_team_members(team_id: str) -> list[GetTeamMembersResponse]:
 
 @frappe.whitelist()
 def get_team_forms(team_id: str) -> list[GetTeamFormsResponseSchema]:
-    """Forms belonging to the team. Members only — this used to be unguarded."""
+    """Forms belonging to the team. Members only - this used to be unguarded."""
     require_member(team_id)
     return get_team_forms_utils(team_id=team_id)
 
@@ -100,6 +101,54 @@ def get_users_for_team_addition(team_id: str | None = None) -> list[dict]:
         for u in users
         if u.name not in existing_members
     ]
+
+
+@frappe.whitelist()
+def get_teams_for_team_addition(team_id: str | None = None) -> list[dict]:
+    if not team_id:
+        from forms_pro.utils.teams import get_current_team_id
+        team_id = get_current_team_id(frappe.session.user)
+    if not team_id:
+        return []
+
+    team = require_admin(team_id)
+
+    existing_members = {member.user for member in (team.users or [])}
+
+    teams = frappe.get_all(
+        "FP Team",
+        filters={"name": ["!=", team_id]},
+        fields=["name", "team_name", "logo"],
+        order_by="team_name asc",
+    )
+
+    result = []
+    for t in teams:
+        team_doc = frappe.get_doc("FP Team", t.name)
+        members = []
+        for m in (team_doc.users or []):
+            if not m.user or m.user == "Guest":
+                continue
+            u = get_user(m.user) or {"full_name": m.user, "user_image": None}
+            members.append({
+                "email": m.user,
+                "full_name": u.get("full_name") or m.user,
+                "user_image": u.get("user_image"),
+                "role": m.role or ROLE_MEMBER,
+                "is_existing": m.user in existing_members,
+            })
+
+        new_count = sum(1 for m in members if not m["is_existing"])
+        result.append({
+            "name": t.name,
+            "team_name": t.team_name,
+            "logo": t.logo,
+            "total_members": len(members),
+            "new_members_count": new_count,
+            "members": members,
+        })
+
+    return result
 
 
 # ---------------------------------------------------------------- lifecycle
@@ -142,7 +191,7 @@ def delete_team(team_id: str) -> dict:
     """
     Delete a team. Owner only.
 
-    Refuses while forms still belong to it — deleting would orphan them and
+    Refuses while forms still belong to it - deleting would orphan them and
     their submissions.
     """
     team = require_owner(team_id)
@@ -220,6 +269,112 @@ def add_team_member(team_id: str | None = None, user_email: str | None = None, r
 
     if not frappe.defaults.get_user_default("current_team", user_email):
         set_current_team(team_id, user_email)
+
+
+@frappe.whitelist(methods=["POST"])
+def add_team_to_team(
+    team_id: str | None = None,
+    source_team_id: str | None = None,
+    user_emails: list[str] | str | None = None,
+    form_id: str | None = None,
+    grant_form_access: bool | str = False,
+) -> dict:
+    if not team_id:
+        from forms_pro.utils.teams import get_current_team_id
+        team_id = get_current_team_id(frappe.session.user)
+    if not team_id:
+        frappe.throw(_("Team ID is required"), frappe.ValidationError)
+
+    team = require_admin(team_id)
+
+    if not source_team_id:
+        frappe.throw(_("Source team is required"), frappe.ValidationError)
+
+    if not frappe.db.exists("FP Team", source_team_id):
+        frappe.throw(_("Source team does not exist"), frappe.DoesNotExistError)
+
+    if isinstance(grant_form_access, str):
+        grant_form_access = grant_form_access.lower() in ("true", "1", "yes")
+
+    source_team = frappe.get_doc("FP Team", source_team_id)
+    existing_members = {member.user for member in (team.users or [])}
+
+    if isinstance(user_emails, str):
+        import json
+        try:
+            user_emails = json.loads(user_emails)
+        except Exception:
+            user_emails = [user_emails]
+
+    target_emails = set(user_emails) if user_emails else None
+
+    added = []
+    for member in source_team.users or []:
+        user_email = member.user
+        if not user_email or user_email == "Guest" or user_email in existing_members:
+            continue
+        if target_emails is not None and user_email not in target_emails:
+            continue
+        if not frappe.db.exists("User", user_email):
+            continue
+
+        team.add_to_team(user_email, role=ROLE_MEMBER)
+        existing_members.add(user_email)
+        added.append(user_email)
+
+        if not frappe.defaults.get_user_default("current_team", user_email):
+            set_current_team(team_id, user_email)
+
+    if added:
+        team.save(ignore_permissions=True)
+
+    assigned_team_names = None
+    if form_id and source_team_id and frappe.db.exists("Form", form_id):
+        try:
+            form_doc = frappe.get_doc("Form", form_id)
+            import json
+            meta = {}
+            if form_doc.metadata:
+                try:
+                    meta = json.loads(form_doc.metadata) if isinstance(form_doc.metadata, str) else dict(form_doc.metadata)
+                except Exception:
+                    meta = {}
+            additional_teams = meta.get("additional_teams", [])
+            if not isinstance(additional_teams, list):
+                additional_teams = []
+            if source_team_id != form_doc.linked_team_id and source_team_id not in additional_teams:
+                additional_teams.append(source_team_id)
+                meta["additional_teams"] = additional_teams
+                form_doc.metadata = json.dumps(meta)
+                form_doc.save(ignore_permissions=True)
+
+            from forms_pro.api.form.endpoints import _get_form_assigned_team_names
+            assigned_team_names = _get_form_assigned_team_names(form_doc)
+        except Exception as e:
+            frappe.log_error(f"Failed to record additional team {source_team_id} on form {form_id}: {e}")
+
+    if grant_form_access and form_id and added:
+        from frappe.share import add_docshare
+        can_share = frappe.has_permission("Form", "share", form_id) or frappe.session.user == frappe.db.get_value("Form", form_id, "owner")
+        if can_share:
+            for u in added:
+                add_docshare(
+                    doctype="Form",
+                    name=form_id,
+                    user=u,
+                    read=1,
+                    write=1,
+                    share=1,
+                    submit=0,
+                    flags={"ignore_share_permission": True},
+                )
+
+    return {
+        "added_count": len(added),
+        "added_users": added,
+        "team_name": source_team.team_name,
+        "assigned_team_names": assigned_team_names,
+    }
 
 
 @frappe.whitelist(methods=["POST"])

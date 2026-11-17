@@ -70,6 +70,51 @@ export const useTeam = defineStore("team", () => {
     });
   }
 
+  function addTeamToTeam(
+    source_team_id: string,
+    team_id?: string,
+    user_emails?: string[],
+    form_id?: string,
+    grant_form_access: boolean = false
+  ): Promise<{ added_count: number; added_users: string[]; team_name: string }> {
+    const effectiveTeamId = team_id || targetTeamId.value;
+    return new Promise((resolve, reject) => {
+      createResource({
+        url: "forms_pro.api.team.add_team_to_team",
+        method: "POST",
+        makeParams() {
+          return {
+            team_id: effectiveTeamId,
+            source_team_id,
+            user_emails: user_emails && user_emails.length ? user_emails : undefined,
+            form_id,
+            grant_form_access,
+          };
+        },
+        async onSuccess(data: any) {
+          if (effectiveTeamId) {
+            await teamMembersResource.fetch({ team_id: effectiveTeamId });
+          }
+          const count = data?.added_count ?? 0;
+          const teamName = data?.team_name || "team";
+          if (count > 0) {
+            toast.success(
+              `Added ${count} member${count === 1 ? "" : "s"} from ${teamName} to team`
+            );
+          } else {
+            toast.info(`All members from ${teamName} are already in this team`);
+          }
+          resolve(data);
+        },
+        onError(error: Error) {
+          console.error(error);
+          toast.error(`Failed to add team: ${error.message}`);
+          reject(error);
+        },
+      }).submit();
+    });
+  }
+
   function toggleEditPermissionForMember(member_email: string) {
     createResource({
       url: "forms_pro.api.team.toggle_can_edit_team",
@@ -152,6 +197,7 @@ export const useTeam = defineStore("team", () => {
     teamMembersResource,
     initialize,
     addMemberToTeam,
+    addTeamToTeam,
     toggleEditPermissionForMember,
     removeMemberFromTeam,
     save,

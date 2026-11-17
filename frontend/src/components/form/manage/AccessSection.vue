@@ -87,6 +87,17 @@ function setPermission(row: any, column: any, value: boolean) {
     const permission = column.key as PermissionTypes;
     manageFormStore.setPermission(userId, permission, value);
 }
+
+function handleMembersAdded(data?: any) {
+    if (data?.assigned_team_names && manageFormStore.formData) {
+        manageFormStore.formData.linked_team_name = data.assigned_team_names;
+    }
+    manageFormStore.reloadFormData();
+    manageFormStore.formAccessResource.reload();
+    if (formTeamId.value) {
+        teamStore.teamMembersResource.fetch({ team_id: formTeamId.value });
+    }
+}
 </script>
 <template>
     <ShareAccessModal v-model="openModal" />
@@ -94,7 +105,12 @@ function setPermission(row: any, column: any, value: boolean) {
         v-model="openRemoveAccessModal"
         v-model:selected-user-to-remove="selectedUserToRemove"
     />
-    <InviteMemberDialog v-model="openAddMemberDialog" :team-id="formTeamId" />
+    <InviteMemberDialog
+        v-model="openAddMemberDialog"
+        :team-id="formTeamId"
+        :form-id="manageFormStore.currentFormId"
+        @members-added="handleMembersAdded"
+    />
     <div v-if="manageFormStore.formAccessResource.data" class="flex flex-col gap-5">
         <!-- Team Context Banner -->
         <div class="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-lg border border-outline-gray-2 bg-surface-gray-1">
@@ -103,7 +119,7 @@ function setPermission(row: any, column: any, value: boolean) {
                     <UsersRound class="size-5" />
                 </div>
                 <div class="min-w-0">
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-2 flex-wrap">
                         <span class="text-xs font-semibold uppercase tracking-wider text-ink-gray-5">Assigned Team:</span>
                         <Badge theme="blue" size="sm" class="font-medium">{{ formTeamName }}</Badge>
                     </div>

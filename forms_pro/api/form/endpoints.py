@@ -89,6 +89,7 @@ _PRIVATE_FORM_KEYS = (
     "linked_team_id",
     "linked_team_name",
     "record_strategy",
+    "match_field",
     "target_doctype",
     "target_doctype_module",
     "owns_target_doctype",
@@ -147,6 +148,7 @@ def _published_schema(version_name: str) -> dict | None:
         # Visitors get the theme that was live when this version was published,
         # not whatever the builder happens to be editing.
         "theme_overrides_json": version.theme_json or None,
+        "stylesheet_url": schema.get("stylesheet_url") or "",
     }
 
 
@@ -164,13 +166,55 @@ def get_form(form_id: str) -> dict:
     return _form_payload(form_id)
 
 
+def _get_form_assigned_team_names(form_or_id: "Form | str") -> str | None:
+    """Return comma-separated string of assigned teams for the form.
+    E.g. 'Decision Team, Kid Team'.
+    """
+    if isinstance(form_or_id, str):
+        form = frappe.get_doc("Form", form_or_id)
+    else:
+        form = form_or_id
+
+    teams = []
+    seen_ids = set()
+
+    primary_id = getattr(form, "linked_team_id", None)
+    if primary_id and frappe.db.exists("FP Team", primary_id):
+        primary_name = frappe.db.get_value("FP Team", primary_id, "team_name")
+        if primary_name:
+            teams.append(primary_name)
+            seen_ids.add(primary_id)
+
+    metadata_val = getattr(form, "metadata", None)
+    if metadata_val:
+        try:
+            import json
+            meta = json.loads(metadata_val) if isinstance(metadata_val, str) else metadata_val
+            extra_ids = meta.get("additional_teams", [])
+            for tid in extra_ids:
+                if tid and tid not in seen_ids and frappe.db.exists("FP Team", tid):
+                    tname = frappe.db.get_value("FP Team", tid, "team_name")
+                    if tname:
+                        teams.append(tname)
+                        seen_ids.add(tid)
+        except Exception:
+            pass
+
+    return ", ".join(teams) if teams else None
+
+
 def _form_payload(form_id: str) -> dict:
+    from forms_pro.services.form_settings import public_watermark
+
     form: Form = frappe.get_doc(
         "Form",
         form_id,
     )
     return {
         "name": form.name,
+        "stylesheet_url": form.get("stylesheet_url") or "",
+        "match_field": form.get("match_field"),
+        "watermark": public_watermark(),
         "title": form.title,
         "description": form.description,
         "fields": form.fields,
@@ -195,7 +239,7 @@ def _form_payload(form_id: str) -> dict:
         "theme_overrides_json": form.get("theme_overrides_json"),
         "success_schema_json": form.get("success_schema_json"),
         "success_redirect_url": form.get("success_redirect_url"),
-        # Public key only — the browser needs it to execute reCAPTCHA. The
+        # Public key only - the browser needs it to execute reCAPTCHA. The
         # secret never leaves the server.
         "captcha_enabled": captcha_service.is_enabled(),
         "captcha_site_key": captcha_service.get_site_key(),
@@ -210,7 +254,8 @@ def _form_payload(form_id: str) -> dict:
         "naming_pattern": getattr(form, "naming_pattern", ""),
         "login_required": getattr(form, "login_required", 0),
         "linked_team_id": getattr(form, "linked_team_id", None),
-        "linked_team_name": (
+        "linked_team_name": _get_form_assigned_team_names(form),
+        "primary_team_name": (
             frappe.db.get_value("FP Team", form.linked_team_id, "team_name")
             if getattr(form, "linked_team_id", None)
             else None
@@ -597,7 +642,7 @@ def add_form_access(
     """Grant a user access to a form with the specified permissions.
 
     Uses ``ignore_share_permission`` so the record can be shared regardless of
-    the caller's role-level DocShare permissions — the ``@require_permission``
+    the caller's role-level DocShare permissions - the ``@require_permission``
     decorator enforces that only users with share access on this particular form
     can invoke this endpoint.
 
@@ -635,7 +680,7 @@ def set_form_permission(
 ) -> None:
     """Toggle a single permission bit for a user on a form.
 
-    Designed for per-toggle updates from the sharing UI — only the specified
+    Designed for per-toggle updates from the sharing UI - only the specified
     permission field is changed; all other existing permissions are preserved by
     Frappe's ``add_docshare`` merge behaviour.
 
