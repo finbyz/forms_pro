@@ -7,7 +7,7 @@ frappe.pages["forms-pro-designer"].on_page_load = function (wrapper) {
     frame.title = __("Forms Pro editor");
     page.main.append(frame);
     wrapper.forms_designer = {page, frame};
-    page.set_secondary_action(__("Close"), () => frappe.set_route("List", "Form"));
+    page.set_secondary_action(__("Close"), () => frappe.set_route(wrapper.forms_designer.listHref || "/desk/List/Form/List"));
     frame.addEventListener("load", () => {
         frame.contentDocument?.addEventListener("click", event => {
             const link = event.target.closest?.("a[href]");
@@ -27,8 +27,9 @@ frappe.pages["forms-pro-designer"].on_page_show = function (wrapper) {
     if (sidebar && frappe.boot?.module_sidebars?.[sidebar]) frappe.app?.sidebar?.select_shell(sidebar);
     const designer = wrapper.forms_designer;
     designer.page.set_title(name);
+    designer.listHref = formListInSidebar(sidebar);
     designer.page.set_breadcrumbs([
-        {label: __("Forms"), href: "/app/form"},
+        {label: __("Forms"), href: designer.listHref},
         {label: name, title: name},
     ]);
     if (designer.name === name) return;
@@ -44,3 +45,12 @@ frappe.pages["forms-pro-designer"].on_page_show = function (wrapper) {
         open();
     }
 };
+
+// Back links open the list inside the sidebar the designer was launched from. The Form
+// DocType's slug "form" is also Frappe's standard route word, so use the standard
+// List/Form/List spelling, which the router always reads as the Form list.
+function formListInSidebar(sidebar) {
+    return sidebar && frappe.boot?.module_sidebars?.[sidebar]
+        ? `/desk/${frappe.router.shell_slug(sidebar)}/List/Form/List`
+        : "/desk/List/Form/List";
+}
