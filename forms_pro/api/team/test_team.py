@@ -211,3 +211,95 @@ class TestAddTeamToTeam(IntegrationTestCase):
                 )
             self.assertEqual(ctx.exception.http_status_code, 403)
 
+
+class TestTeamSharingAuthorisation(IntegrationTestCase):
+    """A non-System-Manager admin may only use teams and forms of their own."""
+
+    def setUp(self) -> None:
+        from forms_pro.forms_pro.doctype.fp_team.fp_team import ROLE_ADMIN
+
+        self.alice = UserFactory.create()
+        self.alice_team = FPTeamFactory.create(team_name="Alice Team")
+        self.alice_team.add_to_team(self.alice.name, role=ROLE_ADMIN)
+        self.alice_team.save()
+        self.alice_second_team = FPTeamFactory.create(team_name="Alice Second Team")
+        self.alice_second_team.add_to_team(self.alice.name, role=ROLE_ADMIN)
+        self.alice_second_team.save()
+        self.stranger_member = UserFactory.create()
+        self.stranger_team = FPTeamFactory.create(team_name="Stranger Team")
+        self.stranger_team.add_to_team(self.stranger_member.name)
+        self.stranger_team.save()
+
+    def test_team_list_only_contains_teams_the_caller_administers(self) -> None:
+        with self.set_user(self.alice.name):
+            names = [t["name"] for t in get_teams_for_team_addition(team_id=self.alice_team.name)]
+        self.assertIn(self.alice_second_team.name, names)
+        self.assertNotIn(self.stranger_team.name, names)
+        self.assertNotIn(self.alice_team.name, names)
+
+    def test_cannot_pull_members_from_a_team_the_caller_does_not_administer(self) -> None:
+        with self.set_user(self.alice.name):
+            with self.assertRaises(frappe.PermissionError):
+                add_team_to_team(team_id=self.alice_team.name, source_team_id=self.stranger_team.name)
+        members = [m.user for m in frappe.get_doc("FP Team", self.alice_team.name).users]
+        self.assertNotIn(self.stranger_member.name, members)
+
+    def test_cannot_touch_a_form_of_another_team(self) -> None:
+        form = frappe.new_doc("Form")
+        form.title = "Stranger Form"
+        form.target_doctype = "User"
+        form.linked_team_id = self.stranger_team.name
+        form.insert(ignore_permissions=True)
+
+        with self.set_user(self.alice.name):
+            with self.assertRaises(frappe.PermissionError):
+                add_team_to_team(
+                    team_id=self.alice_team.name,
+                    source_team_id=self.alice_second_team.name,
+                    form_id=form.name,
+                )
+        self.assertNotIn("additional_teams", frappe.get_doc("Form", form.name).metadata or "")
+
+    def test_shared_members_get_read_only_access_unless_edit_is_requested(self) -> None:
+        member = UserFactory.create()
+        self.alice_second_team.add_to_team(member.name)
+        self.alice_second_team.save()
+        form = frappe.new_doc("Form")
+        form.title = "Alice Form"
+        form.target_doctype = "User"
+        form.linked_team_id = self.alice_team.name
+        form.insert(ignore_permissions=True)
+
+        add_team_to_team(
+            team_id=self.alice_team.name,
+            source_team_id=self.alice_second_team.name,
+            form_id=form.name,
+            grant_form_access=True,
+        )
+        share = frappe.db.get_value(
+            "DocShare", {"share_doctype": "Form", "share_name": form.name, "user": member.name},
+            ["read", "write", "share"], as_dict=True,
+        )
+        self.assertEqual((share.read, share.write, share.share), (1, 0, 0))
+
+    def test_members_already_in_the_team_still_get_the_form(self) -> None:
+        member = UserFactory.create()
+        for team in (self.alice_team, self.alice_second_team):
+            team.add_to_team(member.name)
+            team.save()
+        form = frappe.new_doc("Form")
+        form.title = "Alice Shared Form"
+        form.target_doctype = "User"
+        form.linked_team_id = self.alice_team.name
+        form.insert(ignore_permissions=True)
+
+        result = add_team_to_team(
+            team_id=self.alice_team.name,
+            source_team_id=self.alice_second_team.name,
+            form_id=form.name,
+            grant_form_access=True,
+        )
+        self.assertEqual(result["added_count"], 0)
+        self.assertTrue(
+            frappe.db.exists("DocShare", {"share_doctype": "Form", "share_name": form.name, "user": member.name})
+        )

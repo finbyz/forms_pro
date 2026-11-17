@@ -324,7 +324,7 @@ async function handleSendInvitation() {
                             "
                             @click="activeAddMode = 'team'"
                         >
-                            Add Team
+                            Add Members of Another Team
                         </button>
                     </div>
 
@@ -398,7 +398,10 @@ async function handleSendInvitation() {
                                 v-if="availableTeams.length === 0 && !availableTeamsResource.loading"
                                 class="text-xs text-ink-gray-5 italic pt-1"
                             >
-                                No other teams found in the system.
+                                No other teams found that you administer.
+                            </p>
+                            <p class="text-xs text-ink-gray-5 pt-1">
+                                This copies the team's current members. People who join that team later are not added.
                             </p>
                         </div>
                         <div class="flex items-center gap-2 pt-1">

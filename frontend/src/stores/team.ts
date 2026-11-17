@@ -102,7 +102,7 @@ export const useTeam = defineStore("team", () => {
               `Added ${count} member${count === 1 ? "" : "s"} from ${teamName} to team`
             );
           } else {
-            toast.info(`All members from ${teamName} are already in this team`);
+            toast.info(`All members from ${teamName} are already in this team (nothing new added)`);
           }
           resolve(data);
         },
