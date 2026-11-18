@@ -54,7 +54,7 @@ class PublishValidator:
         if meta.istable:
             self.errors.append(_("Child table DocTypes cannot be used as standalone targets."))
         if meta.is_virtual:
-            self.warnings.append(_("Virtual DocType {0} — test compatibility before publishing.").format(dt))
+            self.warnings.append(_("Virtual DocType {0} - test compatibility before publishing.").format(dt))
 
     def _check_route(self) -> None:
         route = self.form_doc.route
@@ -114,7 +114,7 @@ class PublishValidator:
     def _check_success_mode_complete(self) -> None:
         mode = self.form_doc.success_mode
         if mode == "Designed Page" and not self.form_doc.success_schema_json:
-            self.warnings.append(_("Success page schema is empty — a default success message will be shown."))
+            self.warnings.append(_("Success page schema is empty - a default success message will be shown."))
         elif mode == "Redirect to External URL":
             url = (getattr(self.form_doc, "success_redirect_url", None) or "").strip()
             if not url:
@@ -127,14 +127,14 @@ class PublishValidator:
     def _check_record_strategy(self) -> None:
         strategy = self.form_doc.record_strategy
         if strategy == "Update Existing":
-            self.warnings.append(_("Update Existing strategy requires a match rule — ensure it is configured."))
+            self.warnings.append(_("Update Existing strategy requires a match rule - ensure it is configured."))
 
     def _check_unsupported_mappings(self) -> None:
         for field in self.form_doc.fields:
             mt = field.mapping_type
             if mt in ("Child Table", "Table MultiSelect"):
                 self.warnings.append(
-                    _("Field '{0}' uses {1} mapping — verify child table configuration.").format(
+                    _("Field '{0}' uses {1} mapping - verify child table configuration.").format(
                         field.label or field.fieldname, mt
                     )
                 )

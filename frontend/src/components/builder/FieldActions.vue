@@ -21,7 +21,7 @@ defineEmits<{
     <!--
         Sits inside the card, top-right. It used to be `right-full`, i.e.
         entirely outside the card to the left, which the canvas clipped
-        (overflow-y-auto forces overflow-x to auto) — so the actions were
+        (overflow-y-auto forces overflow-x to auto) - so the actions were
         unreachable.
     -->
     <div

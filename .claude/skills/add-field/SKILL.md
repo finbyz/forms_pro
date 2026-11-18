@@ -10,21 +10,21 @@ Work through each step below in order. Commit in three logical batches at the en
 
 ---
 
-## Step 1 — Understand the codebase conventions
+## Step 1 - Understand the codebase conventions
 
 Read the following files before making any changes so you understand the patterns:
 
-- `forms_pro/forms_pro/doctype/form_field/form_field.py` — `FORM_TO_FRAPPE_FIELDTYPE` dict and `DF.Literal` type hint block
-- `forms_pro/forms_pro/doctype/form_field/form_field.json` — the `fieldtype` Select field's `options` string
-- `frontend/src/types/FormsPro/form_field.types.ts` — `Fieldtype` enum
-- `frontend/src/config/fieldTypes.ts` — `FIELD_TYPE_DEFINITIONS` array
-- `frontend/src/utils/selectOptions.ts` — `getFieldOptions` function
-- `frontend/src/components/form/submissions/SubmissionFieldValue.vue` — submission display cases
-- `forms_pro/api/submission.py` — `submit_form_response` and `_validate_form_response`
+- `forms_pro/forms_pro/doctype/form_field/form_field.py` - `FORM_TO_FRAPPE_FIELDTYPE` dict and `DF.Literal` type hint block
+- `forms_pro/forms_pro/doctype/form_field/form_field.json` - the `fieldtype` Select field's `options` string
+- `frontend/src/types/FormsPro/form_field.types.ts` - `Fieldtype` enum
+- `frontend/src/config/fieldTypes.ts` - `FIELD_TYPE_DEFINITIONS` array
+- `frontend/src/utils/selectOptions.ts` - `getFieldOptions` function
+- `frontend/src/components/form/submissions/SubmissionFieldValue.vue` - submission display cases
+- `forms_pro/api/submission.py` - `submit_form_response` and `_validate_form_response`
 
 ---
 
-## Step 2 — Backend: doctype
+## Step 2 - Backend: doctype
 
 **`forms_pro/forms_pro/doctype/form_field/form_field.json`**
 - Add `\n<FieldtypeName>` to the end of the `options` string of the `fieldtype` Select field.
@@ -44,7 +44,7 @@ Read the following files before making any changes so you understand the pattern
 
 ---
 
-## Step 3 — Backend: submission serialization
+## Step 3 - Backend: submission serialization
 
 Open `forms_pro/api/submission.py` and check whether the new field's value type could arrive as a Python `list` from Frappe's request deserialization (this happens for `JSON` array fields like Multiselect).
 
@@ -62,7 +62,7 @@ is_empty = value is None or value == "" or value == [] or ...
 
 ---
 
-## Step 4 — Frontend: types
+## Step 4 - Frontend: types
 
 **`frontend/src/types/FormsPro/form_field.types.ts`**
 - Add the new enum member to `Fieldtype`:
@@ -73,20 +73,20 @@ is_empty = value is None or value == "" or value == [] or ...
 
 ---
 
-## Step 5 — Frontend: Vue component
+## Step 5 - Frontend: Vue component
 
 Create `frontend/src/components/fields/<FieldtypeName>.vue`.
 
 Contract the component must follow:
-- `v-model` / `defineModel` for the field value (type depends on the field — `string`, `string[]`, `number`, etc.)
+- `v-model` / `defineModel` for the field value (type depends on the field - `string`, `string[]`, `number`, etc.)
 - `options?: string[]` prop if the field consumes options (like Select or Multiselect)
 - `disabled?: boolean` prop for read-only mode in submission view / edit mode preview
 
-If you are writing a scaffold (placeholder), keep it minimal but functional — render the value in read mode and a basic input in edit mode. The user will replace it with the real component.
+If you are writing a scaffold (placeholder), keep it minimal but functional - render the value in read mode and a basic input in edit mode. The user will replace it with the real component.
 
 ---
 
-## Step 6 — Frontend: field type registry
+## Step 6 - Frontend: field type registry
 
 **`frontend/src/config/fieldTypes.ts`**
 - Import the new component at the top alongside the other field imports.
@@ -104,16 +104,16 @@ If you are writing a scaffold (placeholder), keep it minimal but functional — 
   ```
 
   Layout guide:
-  - `"default"` — label top, input below, description at bottom (most fields)
-  - `"inline"` — input first, label to the right (Switch, Checkbox)
-  - `"description-first"` — label, description, then input (Text Editor)
-  - `"custom"` — component owns its full layout (Table, Attach)
+  - `"default"` - label top, input below, description at bottom (most fields)
+  - `"inline"` - input first, label to the right (Switch, Checkbox)
+  - `"description-first"` - label, description, then input (Text Editor)
+  - `"custom"` - component owns its full layout (Table, Attach)
 
 ---
 
-## Step 7 — Frontend: options resolution
+## Step 7 - Frontend: options resolution
 
-**`frontend/src/utils/selectOptions.ts`** — `getFieldOptions`
+**`frontend/src/utils/selectOptions.ts`** - `getFieldOptions`
 
 If the new field type uses newline-separated options (like Select / Multiselect), add `"<FieldtypeName>"` to the existing condition:
 ```ts
@@ -125,7 +125,7 @@ If it uses a Link-style async lookup or no options at all, adjust or skip accord
 
 ---
 
-## Step 8 — Frontend: submission display
+## Step 8 - Frontend: submission display
 
 **`frontend/src/components/form/submissions/SubmissionFieldValue.vue`**
 
@@ -134,7 +134,7 @@ Add a display case before the generic `v-else` fallback. Examples:
 - For a JSON array field:
   ```ts
   const parsed<Name>Value = computed(() => {
-    if (!props.value) return "–";
+    if (!props.value) return "-";
     try {
       const parsed = JSON.parse(props.value);
       if (Array.isArray(parsed)) return parsed.join(", ");
@@ -148,11 +148,11 @@ Add a display case before the generic `v-else` fallback. Examples:
   </span>
   ```
 
-- For a simple scalar, the generic `v-else` fallback already handles it — no change needed.
+- For a simple scalar, the generic `v-else` fallback already handles it - no change needed.
 
 ---
 
-## Step 9 — Typecheck
+## Step 9 - Typecheck
 
 Run:
 ```bash
@@ -161,11 +161,11 @@ cd frontend && yarn typecheck
 
 Fix any TypeScript errors before committing. Common issues:
 - Forgot to add the enum member to `Fieldtype`
-- `FIELD_TYPE_DEFINITIONS` exhaustiveness error — TypeScript will point to the missing entry
+- `FIELD_TYPE_DEFINITIONS` exhaustiveness error - TypeScript will point to the missing entry
 
 ---
 
-## Step 10 — Commit
+## Step 10 - Commit
 
 Create three commits (no co-author line):
 

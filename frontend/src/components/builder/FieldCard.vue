@@ -36,7 +36,7 @@ const stepOptions = computed(() => {
 });
 
 // Eject = "Move to own row". Available whenever the row holds more than one
-// cell — that is, more than one column OR more than one stacked cell within
+// cell - that is, more than one column OR more than one stacked cell within
 // a single column. (Variable was previously named `isMultiColumn`, which
 // understated the stacked-cell case.)
 const canEject = computed(

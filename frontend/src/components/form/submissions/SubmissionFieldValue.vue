@@ -24,7 +24,7 @@ const props = defineProps<{
  */
 const languageNames = ref<Record<string, string>>({});
 const languageLabel = computed(() => {
-    if (!props.value) return "–";
+    if (!props.value) return "-";
     return languageNames.value[String(props.value)] || String(props.value);
 });
 
@@ -62,7 +62,7 @@ const formattedDateValue = computed(() => {
             try {
                 const dates = JSON.parse(props.value);
                 if (Array.isArray(dates) && dates.length === 2) {
-                    return `${formatDate(dates[0])} – ${formatDate(dates[1])}`;
+                    return `${formatDate(dates[0])} - ${formatDate(dates[1])}`;
                 }
             } catch {
                 /* value might already be a readable string */
@@ -77,7 +77,7 @@ const typeDef = computed(() => getFieldTypeDef(props.fieldtype));
 const isDateField = computed(() => typeDef.value?.isDate ?? false);
 
 const parsedMultiselectValue = computed(() => {
-    if (!props.value) return "–";
+    if (!props.value) return "-";
     try {
         const parsed = JSON.parse(props.value);
         if (Array.isArray(parsed)) return parsed.join(", ");
@@ -97,7 +97,7 @@ const safeAttachUrl = computed<string | null>(() => {
         const { protocol } = new URL(url);
         if (protocol === "https:" || protocol === "http:") return url;
     } catch {
-        // unparseable — not a valid URL
+        // unparseable - not a valid URL
     }
     return null;
 });
@@ -174,7 +174,7 @@ const classNames = computed<string>(() =>
             v-else-if="fieldtype === Fieldtype.TEXTAREA"
             class="text-sm text-ink-gray-7 whitespace-pre-wrap"
         >
-            {{ value ?? "–" }}
+            {{ value ?? "-" }}
         </span>
 
         <span v-else-if="isDateField" class="text-sm text-ink-gray-7">
@@ -188,7 +188,7 @@ const classNames = computed<string>(() =>
         />
 
         <span v-else class="text-sm text-ink-gray-7">
-            {{ value ?? "–" }}
+            {{ value ?? "-" }}
         </span>
     </div>
 </template>

@@ -19,7 +19,7 @@ Comprehensive UI/UX best practices guide for web interfaces, designed for AI age
 
 ## Table of Contents
 
-1. [Animation Principles](#1-animation-principles) — **CRITICAL**
+1. [Animation Principles](#1-animation-principles) - **CRITICAL**
    - 1.1 [User Animations Under 300ms](#11-user-animations-under-300ms)
    - 1.2 [Consistent Timing for Similar Elements](#12-consistent-timing-for-similar-elements)
    - 1.3 [No Entrance Animation on Context Menus](#13-no-entrance-animation-on-context-menus)
@@ -32,7 +32,7 @@ Comprehensive UI/UX best practices guide for web interfaces, designed for AI age
    - 1.10 [Single Focal Point](#110-single-focal-point)
    - 1.11 [Dim Background for Focus](#111-dim-background-for-focus)
    - 1.12 [Z-Index Layering for Animated Elements](#112-z-index-layering-for-animated-elements)
-2. [Timing Functions](#2-timing-functions) — **HIGH**
+2. [Timing Functions](#2-timing-functions) - **HIGH**
    - 2.1 [Springs for Gesture-Driven Motion](#21-springs-for-gesture-driven-motion)
    - 2.2 [Springs for Interruptible Motion](#22-springs-for-interruptible-motion)
    - 2.3 [Springs Preserve Input Velocity](#23-springs-preserve-input-velocity)
@@ -49,7 +49,7 @@ Comprehensive UI/UX best practices guide for web interfaces, designed for AI age
    - 2.14 [No Animation for High-Frequency Interactions](#214-no-animation-for-high-frequency-interactions)
    - 2.15 [No Animation for Keyboard Navigation](#215-no-animation-for-keyboard-navigation)
    - 2.16 [No Entrance Animation for Context Menus](#216-no-entrance-animation-for-context-menus)
-3. [Exit Animations](#3-exit-animations) — **HIGH**
+3. [Exit Animations](#3-exit-animations) - **HIGH**
    - 3.1 [AnimatePresence Wrapper Required](#31-animatepresence-wrapper-required)
    - 3.2 [Exit Prop Required Inside AnimatePresence](#32-exit-prop-required-inside-animatepresence)
    - 3.3 [Unique Keys in AnimatePresence Lists](#33-unique-keys-in-animatepresence-lists)
@@ -62,7 +62,7 @@ Comprehensive UI/UX best practices guide for web interfaces, designed for AI age
    - 3.10 [popLayout for List Reordering](#310-poplayout-for-list-reordering)
    - 3.11 [Propagate Prop for Nested AnimatePresence](#311-propagate-prop-for-nested-animatepresence)
    - 3.12 [Coordinated Parent-Child Exit Timing](#312-coordinated-parent-child-exit-timing)
-4. [CSS Pseudo Elements](#4-css-pseudo-elements) — **MEDIUM**
+4. [CSS Pseudo Elements](#4-css-pseudo-elements) - **MEDIUM**
    - 4.1 [Content Property Required for Pseudo-Elements](#41-content-property-required-for-pseudo-elements)
    - 4.2 [Pseudo-Elements Over DOM Nodes](#42-pseudo-elements-over-dom-nodes)
    - 4.3 [Position Relative Parent for Pseudo-Elements](#43-position-relative-parent-for-pseudo-elements)
@@ -78,7 +78,7 @@ Comprehensive UI/UX best practices guide for web interfaces, designed for AI age
    - 4.13 [Use ::selection for Text Styling](#413-use-selection-for-text-styling)
    - 4.14 [Use ::marker for Custom List Bullets](#414-use-marker-for-custom-list-bullets)
    - 4.15 [Use ::first-line for Typographic Treatments](#415-use-first-line-for-typographic-treatments)
-5. [Audio Feedback](#5-audio-feedback) — **MEDIUM**
+5. [Audio Feedback](#5-audio-feedback) - **MEDIUM**
    - 5.1 [Visual Equivalent for Every Sound](#51-visual-equivalent-for-every-sound)
    - 5.2 [Toggle Setting to Disable Sounds](#52-toggle-setting-to-disable-sounds)
    - 5.3 [Respect prefers-reduced-motion for Sound](#53-respect-prefers-reduced-motion-for-sound)
@@ -93,7 +93,7 @@ Comprehensive UI/UX best practices guide for web interfaces, designed for AI age
    - 5.12 [Reset currentTime Before Replay](#512-reset-currenttime-before-replay)
    - 5.13 [Match Sound Weight to Action](#513-match-sound-weight-to-action)
    - 5.14 [Sound Duration Matches Action Duration](#514-sound-duration-matches-action-duration)
-6. [Sound Synthesis](#6-sound-synthesis) — **MEDIUM**
+6. [Sound Synthesis](#6-sound-synthesis) - **MEDIUM**
    - 6.1 [Reuse Single AudioContext](#61-reuse-single-audiocontext)
    - 6.2 [Resume Suspended AudioContext](#62-resume-suspended-audiocontext)
    - 6.3 [Clean Up Audio Nodes After Playback](#63-clean-up-audio-nodes-after-playback)
@@ -107,7 +107,7 @@ Comprehensive UI/UX best practices guide for web interfaces, designed for AI age
    - 6.11 [Click Filter 3000-6000Hz](#611-click-filter-3000-6000hz)
    - 6.12 [Gain Under 1.0](#612-gain-under-10)
    - 6.13 [Filter Q Value 2-5](#613-filter-q-value-2-5)
-7. [Morphing Icons](#7-morphing-icons) — **LOW**
+7. [Morphing Icons](#7-morphing-icons) - **LOW**
    - 7.1 [Icons Must Use Exactly Three Lines](#71-icons-must-use-exactly-three-lines)
    - 7.2 [Use Collapsed Constant for Unused Lines](#72-use-collapsed-constant-for-unused-lines)
    - 7.3 [Consistent ViewBox Size](#73-consistent-viewbox-size)
@@ -117,7 +117,7 @@ Comprehensive UI/UX best practices guide for web interfaces, designed for AI age
    - 7.7 [Instant Jump for Non-Grouped Icons](#77-instant-jump-for-non-grouped-icons)
    - 7.8 [Round Stroke Line Caps](#78-round-stroke-line-caps)
    - 7.9 [Aria Hidden on Icon SVGs](#79-aria-hidden-on-icon-svgs)
-8. [Container Animation](#8-container-animation) — **MEDIUM**
+8. [Container Animation](#8-container-animation) - **MEDIUM**
    - 8.1 [Two-Div Pattern for Animated Bounds](#81-two-div-pattern-for-animated-bounds)
    - 8.2 [Guard Against Zero on Initial Render](#82-guard-against-zero-on-initial-render)
    - 8.3 [Use ResizeObserver for Measurement](#83-use-resizeobserver-for-measurement)
@@ -125,7 +125,7 @@ Comprehensive UI/UX best practices guide for web interfaces, designed for AI age
    - 8.5 [Use Animated Bounds Sparingly](#85-use-animated-bounds-sparingly)
    - 8.6 [Use Callback Ref for Measurement](#86-use-callback-ref-for-measurement)
    - 8.7 [Add Delay for Natural Container Transitions](#87-add-delay-for-natural-container-transitions)
-9. [Laws of UX](#9-laws-of-ux) — **HIGH**
+9. [Laws of UX](#9-laws-of-ux) - **HIGH**
    - 9.1 [Size Interactive Targets for Easy Clicking](#91-size-interactive-targets-for-easy-clicking)
    - 9.2 [Expand Hit Areas with Invisible Padding](#92-expand-hit-areas-with-invisible-padding)
    - 9.3 [Minimize Choices to Reduce Decision Time](#93-minimize-choices-to-reduce-decision-time)
@@ -149,14 +149,14 @@ Comprehensive UI/UX best practices guide for web interfaces, designed for AI age
    - 9.21 [Prioritize the Critical 20% of Features](#921-prioritize-the-critical-20-of-features)
    - 9.22 [Minimize Extraneous Cognitive Load](#922-minimize-extraneous-cognitive-load)
    - 9.23 [Visually Connect Related Elements](#923-visually-connect-related-elements)
-10. [Predictive Prefetching](#10-predictive-prefetching) — **MEDIUM**
+10. [Predictive Prefetching](#10-predictive-prefetching) - **MEDIUM**
     - 10.1 [Trajectory Prediction Over Hover Prefetching](#101-trajectory-prediction-over-hover-prefetching)
     - 10.2 [Prefetch by Intent, Not Viewport](#102-prefetch-by-intent-not-viewport)
     - 10.3 [Use hitSlop to Trigger Predictions Earlier](#103-use-hitslop-to-trigger-predictions-earlier)
     - 10.4 [Fall Back Gracefully on Touch Devices](#104-fall-back-gracefully-on-touch-devices)
     - 10.5 [Prefetch on Keyboard Navigation](#105-prefetch-on-keyboard-navigation)
     - 10.6 [Use Predictive Prefetching Selectively](#106-use-predictive-prefetching-selectively)
-11. [Typography](#11-typography) — **MEDIUM**
+11. [Typography](#11-typography) - **MEDIUM**
     - 11.1 [Tabular Numbers for Data Display](#111-tabular-numbers-for-data-display)
     - 11.2 [Oldstyle Numbers for Body Text](#112-oldstyle-numbers-for-body-text)
     - 11.3 [Slashed Zero for Disambiguation](#113-slashed-zero-for-disambiguation)
@@ -173,7 +173,7 @@ Comprehensive UI/UX best practices guide for web interfaces, designed for AI age
     - 11.14 [Pair Justified Text with Hyphens](#1114-pair-justified-text-with-hyphens)
     - 11.15 [Add Letter Spacing to Uppercase Text](#1115-add-letter-spacing-to-uppercase-text)
     - 11.16 [Use Typographic Fractions](#1116-use-typographic-fractions)
-12. [Visual Design](#12-visual-design) — **HIGH**
+12. [Visual Design](#12-visual-design) - **HIGH**
     - 12.1 [Concentric Border Radius for Nested Elements](#121-concentric-border-radius-for-nested-elements)
     - 12.2 [Layer Multiple Shadows for Realistic Depth](#122-layer-multiple-shadows-for-realistic-depth)
     - 12.3 [Consistent Shadow Direction Across UI](#123-consistent-shadow-direction-across-ui)
@@ -188,7 +188,7 @@ Comprehensive UI/UX best practices guide for web interfaces, designed for AI age
 
 ## 1. Animation Principles
 
-**Impact:** CRITICAL — Disney's 12 principles adapted for web. Violations here produce the most noticeable quality issues.
+**Impact:** CRITICAL - Disney's 12 principles adapted for web. Violations here produce the most noticeable quality issues.
 
 ### 1.1 User Animations Under 300ms
 
@@ -384,7 +384,7 @@ Animated elements must respect z-index layering.
 
 ## 2. Timing Functions
 
-**Impact:** HIGH — Choosing the right timing function based on whether motion is user-driven, system-driven, or high-frequency.
+**Impact:** HIGH - Choosing the right timing function based on whether motion is user-driven, system-driven, or high-frequency.
 
 **Decision framework:** Is this motion reacting to the user, or is the system speaking?
 
@@ -711,7 +711,7 @@ Context menus should not animate on entrance (exit only).
 
 ## 3. Exit Animations
 
-**Impact:** HIGH — Correct AnimatePresence usage prevents layout shifts, stale interactions, and orphaned elements.
+**Impact:** HIGH - Correct AnimatePresence usage prevents layout shifts, stale interactions, and orphaned elements.
 
 ### 3.1 AnimatePresence Wrapper Required
 
@@ -1021,7 +1021,7 @@ Reference: [Motion AnimatePresence Documentation](https://motion.dev/docs/react-
 
 ## 4. CSS Pseudo Elements
 
-**Impact:** MEDIUM — Leveraging pseudo-elements and View Transitions to reduce DOM nodes and improve transitions.
+**Impact:** MEDIUM - Leveraging pseudo-elements and View Transitions to reduce DOM nodes and improve transitions.
 
 ### 4.1 Content Property Required for Pseudo-Elements
 
@@ -1379,7 +1379,7 @@ Reference: [MDN Pseudo-elements Reference](https://developer.mozilla.org/en-US/d
 
 ## 5. Audio Feedback
 
-**Impact:** MEDIUM — When and how to use sound in UI, covering accessibility, appropriateness, and implementation.
+**Impact:** MEDIUM - When and how to use sound in UI, covering accessibility, appropriateness, and implementation.
 
 ### 5.1 Visual Equivalent for Every Sound
 
@@ -1710,7 +1710,7 @@ Reference: [Web Audio API Documentation](https://developer.mozilla.org/en-US/doc
 
 ## 6. Sound Synthesis
 
-**Impact:** MEDIUM — Web Audio API best practices for procedural sound generation.
+**Impact:** MEDIUM - Web Audio API best practices for procedural sound generation.
 
 ### 6.1 Reuse Single AudioContext
 
@@ -1968,7 +1968,7 @@ Reference: [Web Audio API - MDN](https://developer.mozilla.org/en-US/docs/Web/AP
 
 ## 7. Morphing Icons
 
-**Impact:** LOW — Building icon components that morph between any two icons through SVG line transformation.
+**Impact:** LOW - Building icon components that morph between any two icons through SVG line transformation.
 
 **Core concept:** Every icon is composed of exactly three SVG lines. Icons that need fewer lines collapse the extras to invisible center points. This constraint enables seamless morphing between any two icons.
 
@@ -2196,7 +2196,7 @@ Icon SVGs should be aria-hidden since they're decorative.
 **Common icon patterns:**
 
 ```ts
-// Two-line icons (check, minus, chevron) — one collapsed line
+// Two-line icons (check, minus, chevron) - one collapsed line
 const check = {
   lines: [
     { x1: 2, y1: 7.5, x2: 5.5, y2: 11 },
@@ -2205,7 +2205,7 @@ const check = {
   ],
 };
 
-// Three-line icons (menu, asterisk) — all lines used
+// Three-line icons (menu, asterisk) - all lines used
 const menu = {
   lines: [
     { x1: 2, y1: 3.5, x2: 12, y2: 3.5 },
@@ -2214,7 +2214,7 @@ const menu = {
   ],
 };
 
-// Point icons (more, grip) — zero-length lines as dots
+// Point icons (more, grip) - zero-length lines as dots
 const more = {
   lines: [
     { x1: 3, y1: 7, x2: 3, y2: 7 },
@@ -2239,11 +2239,11 @@ Reference: [Motion useSpring](https://motion.dev/docs/react-use-spring), [SVG Li
 
 ## 8. Container Animation
 
-**Impact:** MEDIUM — Animating container width and height using a measure-and-animate pattern with ResizeObserver and Motion.
+**Impact:** MEDIUM - Animating container width and height using a measure-and-animate pattern with ResizeObserver and Motion.
 
 ### 8.1 Two-Div Pattern for Animated Bounds
 
-Use an outer animated div and an inner measured div. Never measure and animate the same element — it creates a feedback loop.
+Use an outer animated div and an inner measured div. Never measure and animate the same element - it creates a feedback loop.
 
 **Incorrect (measure and animate same element):**
 
@@ -2410,7 +2410,7 @@ Reference: [ResizeObserver - MDN](https://developer.mozilla.org/en-US/docs/Web/A
 
 ## 9. Laws of UX
 
-**Impact:** HIGH — Psychological principles behind interfaces that feel right. Violating these creates friction users can't articulate.
+**Impact:** HIGH - Psychological principles behind interfaces that feel right. Violating these creates friction users can't articulate.
 
 ### 9.1 Size Interactive Targets for Easy Clicking
 
@@ -2866,7 +2866,7 @@ return status === "success" ? (
 
 ### 9.17 Move Complexity to the System
 
-Every system has irreducible complexity (Tesler's Law). The question is who handles it — the user or the system.
+Every system has irreducible complexity (Tesler's Law). The question is who handles it - the user or the system.
 
 **Incorrect (complexity pushed to user):**
 
@@ -2931,7 +2931,7 @@ function Dashboard({ profile }) {
     <div>
       {!profile.isComplete && (
         <Banner>
-          Complete your profile — {profile.completionPercent}% done
+          Complete your profile - {profile.completionPercent}% done
         </Banner>
       )}
       <DashboardContent />
@@ -3079,7 +3079,7 @@ Reference: [Laws of UX](https://lawsofux.com/) by Jon Yablonski
 
 ## 10. Predictive Prefetching
 
-**Impact:** MEDIUM — Loading content before the user clicks by analyzing cursor trajectory, reducing perceived latency by 100-200ms.
+**Impact:** MEDIUM - Loading content before the user clicks by analyzing cursor trajectory, reducing perceived latency by 100-200ms.
 
 ### 10.1 Trajectory Prediction Over Hover Prefetching
 
@@ -3201,7 +3201,7 @@ Reference: [ForesightJS](https://foresightjs.com), [Next.js Prefetching Docs](ht
 
 ## 11. Typography
 
-**Impact:** MEDIUM — CSS font and text properties most developers overlook. The difference between typographically considered and not.
+**Impact:** MEDIUM - CSS font and text properties most developers overlook. The difference between typographically considered and not.
 
 ### 11.1 Tabular Numbers for Data Display
 
@@ -3249,7 +3249,7 @@ Enable slashed zero in code-adjacent UIs so users never confuse 0 with O.
 
 Keep contextual alternates (calt) enabled. They adjust punctuation and glyph shapes based on surrounding characters.
 
-**Correct (usually on by default — don't disable):**
+**Correct (usually on by default - don't disable):**
 
 ```css
 body { font-feature-settings: "calt" 1; }
@@ -3267,7 +3267,7 @@ Enable ss02 (or your font's disambiguation set) in code-facing UIs to distinguis
 
 ### 11.6 Keep Optical Sizing Auto
 
-Leave font-optical-sizing at auto. The font adjusts glyph shapes for the current size — thicker strokes at small sizes, finer details at large sizes.
+Leave font-optical-sizing at auto. The font adjusts glyph shapes for the current size - thicker strokes at small sizes, finer details at large sizes.
 
 **Incorrect (forced off):**
 
@@ -3451,7 +3451,7 @@ Reference: [Inter Typeface](https://rsms.me/inter/), [MDN font-feature-settings]
 
 ## 12. Visual Design
 
-**Impact:** HIGH — CSS design fundamentals that compound into visual polish. Small details that separate considered interfaces from default ones.
+**Impact:** HIGH - CSS design fundamentals that compound into visual polish. Small details that separate considered interfaces from default ones.
 
 ### 12.1 Concentric Border Radius for Nested Elements
 
@@ -3660,12 +3660,12 @@ Semi-transparent borders adapt to any background color and create subtle, non-ja
 
 A polished button uses six layered techniques, not just a single box-shadow:
 
-1. **Outer cut shadow** — 0.5px dark box-shadow to "cut" the button into the surface
-2. **Inner ambient highlight** — 1px inset box-shadow on all sides for environmental light reflections
-3. **Inner top highlight** — 1px inset top highlight for the primary light source from above
-4. **Layered depth shadows** — At least 3 external shadows for natural lighting
-5. **Text drop-shadow** — Drop-shadow on text/icons for better contrast against the button background
-6. **Subtle gradient background** — If you can tell there's a gradient, it's too much
+1. **Outer cut shadow** - 0.5px dark box-shadow to "cut" the button into the surface
+2. **Inner ambient highlight** - 1px inset box-shadow on all sides for environmental light reflections
+3. **Inner top highlight** - 1px inset top highlight for the primary light source from above
+4. **Layered depth shadows** - At least 3 external shadows for natural lighting
+5. **Text drop-shadow** - Drop-shadow on text/icons for better contrast against the button background
+6. **Subtle gradient background** - If you can tell there's a gradient, it's too much
 
 **Incorrect (flat button):**
 

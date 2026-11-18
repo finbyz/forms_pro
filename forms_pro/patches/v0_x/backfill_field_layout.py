@@ -10,7 +10,7 @@ def execute():
     """
     # row_index / column_index on `tabForm Field` are Int NOT NULL DEFAULT 0
     # (Frappe's schema sync). Legacy rows pre-dating these columns therefore
-    # land on 0 after migration, not NULL — so a plain `!=` predicate is
+    # land on 0 after migration, not NULL - so a plain `!=` predicate is
     # enough. No IS NULL branch needed.
     frappe.db.sql("""
         UPDATE `tabForm Field`

@@ -1,8 +1,8 @@
 /**
  * SINGLE SOURCE OF TRUTH for field type metadata.
  *
- * Every property that varies by field type — Vue component, layout behaviour,
- * Frappe fieldtype mapping, boolean/date semantics — lives here. Nothing else
+ * Every property that varies by field type - Vue component, layout behaviour,
+ * Frappe fieldtype mapping, boolean/date semantics - lives here. Nothing else
  * in the frontend should hardcode field-type-specific logic; import from this
  * file and derive from the registry instead.
  *
@@ -99,7 +99,7 @@ export type FieldLayout =
   | "page-break";
 
 export type FieldTypeDefinition = {
-  /** Canonical name — must match a Fieldtype enum value */
+  /** Canonical name - must match a Fieldtype enum value */
   name: Fieldtype;
   /** Vue component used to render this field in input mode */
   component: Component;
@@ -113,9 +113,9 @@ export type FieldTypeDefinition = {
   frappeFieldtype: string;
   /** Override the `options` value on the Frappe CustomField (e.g. "Email" for Data fields) */
   frappeOptions?: string;
-  /** True for Switch / Checkbox — affects conditional logic evaluation and display */
+  /** True for Switch / Checkbox - affects conditional logic evaluation and display */
   isBoolean: boolean;
-  /** True for Date / DateTime / DateRange / TimePicker — affects display formatting */
+  /** True for Date / DateTime / DateRange / TimePicker - affects display formatting */
   isDate: boolean;
   /**
    * Optional component rendered below the input widget when the form builder

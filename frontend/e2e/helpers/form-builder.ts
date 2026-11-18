@@ -60,7 +60,7 @@ export class FormBuilderPage {
 
     await this.page.mouse.move(start.x, start.y);
     await this.page.mouse.down();
-    // Small initial nudge — SortableJS needs movement to begin drag
+    // Small initial nudge - SortableJS needs movement to begin drag
     await this.page.mouse.move(start.x + 4, start.y + 4, { steps: 4 });
 
     // Walk through caller-supplied waypoints (lets the path avoid crossing
@@ -80,7 +80,7 @@ export class FormBuilderPage {
     );
     await this.page.mouse.move(targetCenter.x, targetCenter.y, { steps: 12 });
 
-    // Wiggle at target — forces a fresh dragover/pointer-move sequence on
+    // Wiggle at target - forces a fresh dragover/pointer-move sequence on
     // the final drop target so SortableJS commits the swap there, not
     // somewhere we crossed earlier in the path.
     await this.page.waitForTimeout(80);
@@ -105,7 +105,7 @@ export class FormBuilderPage {
     const target = this.fieldCard(targetLabel);
 
     // Hover the target's group first so its handle/actions render (needed for
-    // the source handle to be visible — actions only show on hover/select).
+    // the source handle to be visible - actions only show on hover/select).
     await source.hover();
     const handle = this.dragHandle(source);
     await handle.waitFor({ state: "visible" });
@@ -142,7 +142,7 @@ export class FormBuilderPage {
     const isCrossRow = sourceRow !== targetRow;
     if (isCrossRow) {
       // Pick the row-drop-zone whose centre lies in the vertical band
-      // between source and target — robust to duplicate data-at-row values
+      // between source and target - robust to duplicate data-at-row values
       // and to changes in the zone's visual height.
       const lo = Math.min(sourceMidY, targetCenter.y);
       const hi = Math.max(sourceMidY, targetCenter.y);
@@ -199,7 +199,7 @@ export class FormBuilderPage {
   }
 
   // Click the eject button on the field's card (action bar).
-  // Action bar only mounts visible on hover/select — hover first.
+  // Action bar only mounts visible on hover/select - hover first.
   async ejectField(label: string) {
     const card = this.fieldCard(label);
     await card.hover();
@@ -277,7 +277,7 @@ export class FormBuilderPage {
   }
 
   async publish() {
-    // After edits, form is dirty — header shows "Save" instead of "Publish".
+    // After edits, form is dirty - header shows "Save" instead of "Publish".
     // Save first so the Publish button becomes available.
     const saveBtn = this.page.getByRole("button", {
       name: "Save",
@@ -285,7 +285,7 @@ export class FormBuilderPage {
     });
     if (await saveBtn.isVisible()) {
       await saveBtn.click();
-      // Wait for Save to disappear — same render cycle as Publish appearing
+      // Wait for Save to disappear - same render cycle as Publish appearing
       await saveBtn.waitFor({ state: "hidden", timeout: 30000 });
     }
     await this.page.getByRole("button", { name: /^publish$/i }).click();
@@ -312,7 +312,7 @@ export class FormBuilderPage {
   }
 
   // The remove "X" is nested inside the tab button, so tabs after the first
-  // have the accessible name "<label> Remove step" — match the label exactly,
+  // have the accessible name "<label> Remove step" - match the label exactly,
   // with that suffix optional.
   stepTab(label: string): Locator {
     const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

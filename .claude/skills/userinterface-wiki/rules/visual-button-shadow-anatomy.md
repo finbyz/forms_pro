@@ -8,12 +8,12 @@ tags: visual, shadow, button, depth, gradient
 
 A polished button uses six layered techniques, not just a single box-shadow.
 
-1. **Outer cut shadow** — 0.5px dark box-shadow to "cut" the button into the surface
-2. **Inner ambient highlight** — 1px inset box-shadow on all sides for environmental light reflections
-3. **Inner top highlight** — 1px inset top highlight for the primary light source from above
-4. **Layered depth shadows** — At least 3 external shadows for natural lighting
-5. **Text drop-shadow** — Drop-shadow on text/icons for better contrast against the button background
-6. **Subtle gradient background** — If you can tell there's a gradient, it's too much
+1. **Outer cut shadow** - 0.5px dark box-shadow to "cut" the button into the surface
+2. **Inner ambient highlight** - 1px inset box-shadow on all sides for environmental light reflections
+3. **Inner top highlight** - 1px inset top highlight for the primary light source from above
+4. **Layered depth shadows** - At least 3 external shadows for natural lighting
+5. **Text drop-shadow** - Drop-shadow on text/icons for better contrast against the button background
+6. **Subtle gradient background** - If you can tell there's a gradient, it's too much
 
 **Incorrect (flat button):**
 

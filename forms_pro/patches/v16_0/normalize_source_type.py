@@ -48,7 +48,7 @@ def _backfill_target_fields():
     """
     Rows converted from the legacy "Mapped" value carry no target_field. A form
     field historically mapped 1:1 onto the target DocType field of the same
-    name, so restore that — and demote the row to a plain form field when the
+    name, so restore that - and demote the row to a plain form field when the
     target DocType has no such field.
     """
     rows = frappe.get_all(

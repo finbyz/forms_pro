@@ -32,7 +32,7 @@ def handle_forms_pro_role_change(doc, method) -> None:
             if len(get_user_teams(user.name)) > 0:
                 return
             # If the user was invited via Forms Pro, the invitation redirect will
-            # add them to the correct team — don't create a spurious default team.
+            # add them to the correct team - don't create a spurious default team.
             if frappe.db.exists(
                 "User Invitation",
                 {"email": user.name, "app_name": "forms_pro", "status": ["in", ["Pending", "Accepted"]]},

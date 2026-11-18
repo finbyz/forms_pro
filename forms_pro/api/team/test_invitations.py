@@ -284,7 +284,7 @@ class TestTeamInvitations(IntegrationTestCase):
     def test_no_default_team_created_for_invited_user(self):
         """
         When a user receives the Forms Pro role but has a pending invitation,
-        the role-change hook must NOT create a default team — the invitation
+        the role-change hook must NOT create a default team - the invitation
         redirect will place them in the correct inviting team instead.
         """
         invitee = UserFactory.create()

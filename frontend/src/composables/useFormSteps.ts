@@ -11,7 +11,7 @@ export function useFormSteps(
   const currentStepIndex = ref(0);
 
   const steps = computed<FormStep[]>(() =>
-    // Always at least one step, even for a fieldless form — isLastStep must
+    // Always at least one step, even for a fieldless form - isLastStep must
     // hold on step 0 or the Submit button never renders.
     groupFieldsIntoSteps(allFields.value, {
       alwaysIncludeTrailing: true,

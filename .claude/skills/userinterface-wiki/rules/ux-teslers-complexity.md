@@ -6,7 +6,7 @@ tags: ux, teslers, complexity, simplicity
 
 ## Move Complexity, Don't Hide It
 
-Every system has irreducible complexity. The question is who handles it — the user or the system.
+Every system has irreducible complexity. The question is who handles it - the user or the system.
 
 **Incorrect (complexity pushed to user):**
 

@@ -101,7 +101,7 @@ test.describe("Multi-column form layout", () => {
     await builder.waitForFields(["A", "B"]);
     expect(await builder.columnCount(0)).toBe(2);
 
-    // Drop B above current row — B becomes row 0, A pushed to row 1
+    // Drop B above current row - B becomes row 0, A pushed to row 1
     await builder.dragFieldToRowZone("B", 0);
 
     await expect.poll(() => builder.rowCount()).toBe(2);
@@ -115,7 +115,7 @@ test.describe("Multi-column form layout", () => {
     apiContext,
   }) => {
     const formId = await createForm();
-    // 2-cell column: A on top (cell 0), B below (cell 1) — same row, same col
+    // 2-cell column: A on top (cell 0), B below (cell 1) - same row, same col
     await setFormFields(apiContext, formId, [
       { label: "A", row_index: 0, column_index: 0, cell_index: 0 },
       { label: "B", row_index: 0, column_index: 0, cell_index: 1 },
@@ -127,7 +127,7 @@ test.describe("Multi-column form layout", () => {
     await builder.waitForFields(["A", "B"]);
     expect(await builder.cellCount(0, 0)).toBe(2);
 
-    // Eject A — A moves to its own row, B stays put
+    // Eject A - A moves to its own row, B stays put
     await builder.ejectField("A");
 
     await expect.poll(() => builder.rowCount()).toBe(2);
@@ -162,7 +162,7 @@ test.describe("Multi-column form layout", () => {
     expect(await builder.columnCount(0)).toBe(2);
     expect(await builder.columnCount(1)).toBe(2);
 
-    // Stack B onto C — moves B into row 1, col 0 (cell 0 above C)
+    // Stack B onto C - moves B into row 1, col 0 (cell 0 above C)
     await builder.dragFieldOntoCell("B", "C", "above");
 
     // Row 0 collapses to 1 column (only A); row 1 still has 2 columns
@@ -189,7 +189,7 @@ test.describe("Multi-column form layout", () => {
 
     await builder.waitForFields(["A", "B"]);
 
-    // Drag B above A — DOM order should flip to B, A
+    // Drag B above A - DOM order should flip to B, A
     await builder.dragFieldOntoCell("B", "A", "above");
 
     const labelsInColumn = () =>
@@ -303,7 +303,7 @@ test.describe("Multi-column form layout", () => {
     const submission = new SubmissionPage(guestPage);
     await submission.goto(route);
 
-    // Wait for the Submit button — confirms the renderer mounted past
+    // Wait for the Submit button - confirms the renderer mounted past
     // initial load (the form layout is reactive to the API fetch).
     await expect(guestPage.getByRole("button", { name: "Submit" })).toBeVisible(
       { timeout: 10000 }
@@ -316,7 +316,7 @@ test.describe("Multi-column form layout", () => {
     const columns = row.locator('[data-form-renderer-component="form-column"]');
     await expect(columns).toHaveCount(1);
 
-    // Only A's input should render — B is unmounted by the conditional rule
+    // Only A's input should render - B is unmounted by the conditional rule
     // (frappe-ui's FormControl doesn't expose `name`, so count text inputs
     // inside the form column instead).
     await expect(columns.locator("input[type='text']")).toHaveCount(1);

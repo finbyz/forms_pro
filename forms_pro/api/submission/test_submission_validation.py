@@ -93,7 +93,7 @@ class TestEvaluateConditions(unittest.TestCase):
         self.assertFalse(_evaluate_conditions(conditions, {"note": ""}, fields))
 
     def test_all_conditions_must_pass(self):
-        """AND logic — all conditions must be true."""
+        """AND logic - all conditions must be true."""
         fields = self._field_map(_field("a", "Data"), _field("b", "Data"))
         conditions = [
             {"fieldname": "a", "operator": "Is", "value": "yes"},
@@ -107,7 +107,7 @@ class TestEvaluateConditions(unittest.TestCase):
         self.assertFalse(_evaluate_conditions(conditions, {}, {}))
 
     def test_number_condition_matches_float(self):
-        """float("3.14") must equal float(3.14) — old int() coercion would have failed."""
+        """float("3.14") must equal float(3.14) - old int() coercion would have failed."""
         fields = self._field_map(_field("score", "Number"))
         conditions = [{"fieldname": "score", "operator": "Is", "value": 3.14}]
         self.assertTrue(_evaluate_conditions(conditions, {"score": "3.14"}, fields))
@@ -185,7 +185,7 @@ class TestValidateFormResponse(unittest.TestCase):
         flag_with_logic = _field("flag", conditional_logic=logic)
 
         form = _form(flag, extra, flag_with_logic)
-        # extra is required but should be hidden when flag=yes — no error expected
+        # extra is required but should be hidden when flag=yes - no error expected
         _validate_form_response(form, {"flag": "yes", "extra": ""})
 
     def test_conditional_show_hides_unmet_field_from_validation(self):
@@ -395,7 +395,7 @@ class TestPageBreakValidation(unittest.TestCase):
 
 class TestPageBreakProperties(unittest.TestCase):
     def test_page_break_stores_value_is_false(self):
-        """Page Break maps to Tab Break which is a no_value_field — stores_value must be False."""
+        """Page Break maps to Tab Break which is a no_value_field - stores_value must be False."""
         from frappe.model import no_value_fields
 
         from forms_pro.forms_pro.doctype.form_field.form_field import FORM_TO_FRAPPE_FIELDTYPE

@@ -33,7 +33,7 @@ test.describe("Multiselect field", () => {
       await page.keyboard.press("Enter");
     }
 
-    // Publish — assert no error toast appears
+    // Publish - assert no error toast appears
     await builder.publish();
     await expect(
       page.locator("[data-sonner-toast][data-type='error']")

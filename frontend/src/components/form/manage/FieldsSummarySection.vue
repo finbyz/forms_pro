@@ -58,10 +58,10 @@ function goToBuilder() {
                     >
                         <td class="py-2 px-3 text-ink-gray-4 font-mono">{{ idx + 1 }}</td>
                         <td class="py-2 px-3 font-medium text-ink-gray-9">
-                            {{ field.label || "—" }}
+                            {{ field.label || "-" }}
                         </td>
                         <td class="py-2 px-3 font-mono text-ink-gray-5">
-                            {{ field.fieldname || "—" }}
+                            {{ field.fieldname || "-" }}
                         </td>
                         <td class="py-2 px-3">
                             <span class="px-2 py-0.5 rounded text-[11px] bg-surface-gray-2 text-ink-gray-7 border border-outline-gray-1">
@@ -85,7 +85,7 @@ function goToBuilder() {
                             >
                                 Conditional
                             </span>
-                            <span v-else class="text-ink-gray-4">—</span>
+                            <span v-else class="text-ink-gray-4">-</span>
                         </td>
                     </tr>
                 </tbody>

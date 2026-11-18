@@ -218,7 +218,7 @@ const PHONE_DISALLOWED = /[^0-9\s()+-]/g;
  *
  * Sanitising in the v-model handler is not enough: when the value is already
  * "1515" and the user types "k", the component emits "1515k", we strip it back
- * to "1515", and the ref does not change — so Vue never re-renders and the DOM
+ * to "1515", and the ref does not change - so Vue never re-renders and the DOM
  * keeps the typed letter. Rewriting the element's own value avoids that.
  */
 const phoneFieldRef = ref<HTMLElement | null>(null);

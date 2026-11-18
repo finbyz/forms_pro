@@ -14,7 +14,7 @@
         <h1 class="text-2xl font-bold">Form not found</h1>
         <p class="max-w-md text-base text-ink-gray-6">
             This link does not match any form. It may have been removed, or the address
-            may be mistyped — check the link and try again.
+            may be mistyped - check the link and try again.
         </p>
     </div>
 </template>

@@ -3,7 +3,7 @@ import { computed } from "vue";
 import { Rating as FrappeRating } from "frappe-ui";
 
 // Frappe stores Rating as a 0..1 fraction (see `_fix_rating_value` in
-// frappe.model.document — values are clamped to [0, 1]). frappe-ui's Rating
+// frappe.model.document - values are clamped to [0, 1]). frappe-ui's Rating
 // component, however, works in raw 1..N integers. Passing a 0..1 float in or
 // emitting a 1..N int out silently corrupts the value. This wrapper bridges
 // the two representations so the underlying fraction round-trips intact.

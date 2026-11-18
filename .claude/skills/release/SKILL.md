@@ -23,9 +23,9 @@ You are preparing a new GitHub release for the repo `buildwithhussain/forms_pro`
    - Otherwise, infer the next patch version from the latest tag (e.g. `v0.1.1-beta` → `v0.1.2-beta`).
 
 5. **Categorize PRs** into:
-   - **Features** — titles starting with `feat:`
-   - **Fixes** — titles starting with `fix:`
-   - **Chores / CI** — titles starting with `chore:`, `refactor:`, `ci:`, `docs:` — **omit these from release notes**
+   - **Features** - titles starting with `feat:`
+   - **Fixes** - titles starting with `fix:`
+   - **Chores / CI** - titles starting with `chore:`, `refactor:`, `ci:`, `docs:` - **omit these from release notes**
 
 6. **Show the user a plan**: list the proposed tag, target branch (`main`), and the drafted release notes. Ask for confirmation before creating anything.
 

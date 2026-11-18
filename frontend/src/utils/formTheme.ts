@@ -65,7 +65,7 @@ const TOKEN_TO_VAR: Record<keyof ThemeTokens, string> = {
   field_gap: "--fp-field-gap",
 };
 
-/** Colours, lengths and font stacks only — these end up in a style attribute. */
+/** Colours, lengths and font stacks only - these end up in a style attribute. */
 const SAFE_VALUE = /^[#a-zA-Z0-9\s,.()%'"-]+$/;
 
 /** Fonts available in the Design tab, all served by Google Fonts. */
@@ -119,7 +119,7 @@ export function ensureFontLoaded(family: string | undefined): void {
  * Apply a theme to an element.
  *
  * Tokens are merged over the defaults so the set is always complete, and the
- * `fp-themed` class is only added when the form actually has a theme — that is
+ * `fp-themed` class is only added when the form actually has a theme - that is
  * what keeps an unthemed form on frappe-ui's own styling.
  */
 export function applyTheme(el: HTMLElement | null, raw: unknown): void {

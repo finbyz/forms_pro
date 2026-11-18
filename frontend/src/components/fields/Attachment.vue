@@ -79,7 +79,7 @@ const displayName = computed(() => {
 const displaySize = computed(() => fileData.value?.file_size ?? null);
 
 // Guests can only upload when System Settings allows it, and the allowlist
-// there is keyed on this doctype — so tag the upload rather than leaving guest
+// there is keyed on this doctype - so tag the upload rather than leaving guest
 // uploads open site-wide.
 const uploadArgs = computed(() => ({
     // The form's upload claim, which an anonymous upload must carry.

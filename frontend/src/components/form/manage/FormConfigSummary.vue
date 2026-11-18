@@ -112,7 +112,7 @@ function goToSettings() {
                     Public Route
                 </span>
                 <span class="font-mono text-ink-gray-8 truncate max-w-[160px]">
-                    /{{ formData?.route || "—" }}
+                    /{{ formData?.route || "-" }}
                 </span>
             </div>
 
@@ -123,7 +123,7 @@ function goToSettings() {
                     Form ID
                 </span>
                 <span class="font-mono text-ink-gray-6 select-all">
-                    {{ formData?.name || "—" }}
+                    {{ formData?.name || "-" }}
                 </span>
             </div>
         </div>

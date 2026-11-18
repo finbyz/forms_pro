@@ -161,7 +161,7 @@ export function insertFieldAtStepEnd(
 }
 
 /**
- * Removes a leading Page Break when it is the only one left —
+ * Removes a leading Page Break when it is the only one left -
  * a single-step form doesn't need a step label field.
  */
 /**
@@ -278,7 +278,7 @@ export function renameStep(
   newLabel: string
 ): void {
   if (index === 0 && (!fields[0] || !isPageBreak(fields[0].fieldtype))) {
-    // Make room at row 0 — existing fields shift down so the new Page
+    // Make room at row 0 - existing fields shift down so the new Page
     // Break doesn't collide with them in the layout grid.
     for (const f of fields) {
       f.row_index = (f.row_index ?? 0) + 1;

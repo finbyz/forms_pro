@@ -17,7 +17,7 @@ DEFAULT_THRESHOLD = 0.5
 
 def get_settings():
     """Forms Pro Settings. Frappe already caches Singles, so don't re-cache it
-    here — the previous version cached the document (secret included) in Redis."""
+    here - the previous version cached the document (secret included) in Redis."""
     return frappe.get_cached_doc("Forms Pro Settings")
 
 

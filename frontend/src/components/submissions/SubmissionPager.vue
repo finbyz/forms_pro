@@ -29,7 +29,7 @@ const emit = defineEmits<{
 <template>
     <div class="flex flex-wrap items-center justify-between gap-3 border-t border-outline-gray-1 px-1 py-3">
         <div class="flex items-center gap-2 text-xs text-ink-gray-6">
-            <span v-if="total">Showing {{ rangeFrom }}–{{ rangeTo }} of {{ total }}</span>
+            <span v-if="total">Showing {{ rangeFrom }}-{{ rangeTo }} of {{ total }}</span>
             <span v-else>No submissions</span>
             <span class="text-ink-gray-4">·</span>
             <label class="flex items-center gap-1.5">

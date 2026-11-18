@@ -17,7 +17,7 @@ UNSUPPORTED_FRAPPE_FIELDTYPES: frozenset[str] = frozenset(
     ]
 )
 
-# Fieldnames injected by Forms Pro itself — must never appear in the
+# Fieldnames injected by Forms Pro itself - must never appear in the
 # user-visible field list returned to the form builder or submission page.
 FORMS_PRO_SYSTEM_FIELDNAMES: frozenset[str] = frozenset(
     [

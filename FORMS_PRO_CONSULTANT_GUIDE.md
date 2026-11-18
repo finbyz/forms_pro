@@ -1,4 +1,4 @@
-# Forms Pro — Consultant Implementation & Feature Guide
+# Forms Pro - Consultant Implementation & Feature Guide
 **Target Audience:** Implementation Consultants, Solution Architects, and QA Testers  
 **Application:** `forms_pro` (Installed at `apps/forms_pro`)  
 **Compatibility:** Frappe Framework v16 / ERPNext v16  

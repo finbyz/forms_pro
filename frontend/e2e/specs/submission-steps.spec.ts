@@ -293,7 +293,7 @@ test.describe("Multi-step public submission", () => {
 
     await page.goto(`/forms/p/${route}/edit/${submissionName}`);
     // PublicEdit uses FormRenderer without StepIndicator but still filters to
-    // currentStepFields — only step 0 renders; custom actions replace Next/Back.
+    // currentStepFields - only step 0 renders; custom actions replace Next/Back.
     await expect(sub.fieldInput("Full Name")).toBeVisible();
     await expect(sub.fieldInput("Work Email")).toHaveCount(0);
     await expect(sub.fieldInput("Notes")).toHaveCount(0);

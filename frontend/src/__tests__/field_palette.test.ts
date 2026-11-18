@@ -5,7 +5,7 @@ import { Fieldtype } from "@/types/FormsPro/form_field.types";
 
 /**
  * The palette groups field types by hand-written category. A type that no
- * category claimed was dropped from the list with no error anywhere — it was
+ * category claimed was dropped from the list with no error anywhere - it was
  * registered, typechecked, shipped, and still impossible to add to a form.
  * That is how the Language field went missing.
  *

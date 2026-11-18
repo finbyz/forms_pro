@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 /**
  * The registry is only consulted for the `isBoolean` flag, but importing it
  * pulls in every field component and, through them, frappe-ui's unbundled
- * sources — which this runner cannot load. The types used below are recognised
+ * sources - which this runner cannot load. The types used below are recognised
  * by name, so an empty registry is faithful.
  */
 vi.mock("@/config/fieldTypes", () => ({ getFieldTypeDef: () => undefined }));
@@ -70,8 +70,8 @@ describe("a rule targeting a step", () => {
 
   /**
    * The reported bug. Answering the switch cannot be a precondition for seeing
-   * the switch, and the partial reading it used to get — "everything after the
-   * trigger" — silently hid Company Address and Customer.
+   * the switch, and the partial reading it used to get - "everything after the
+   * trigger" - silently hid Company Address and Customer.
    */
   it("governs nothing when its own trigger sits inside that step", () => {
     expect(getGovernedFieldnames("section_2", form(), ["switch"])).toEqual([]);

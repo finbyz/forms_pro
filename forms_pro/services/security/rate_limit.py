@@ -24,12 +24,12 @@ def check(identifier: str, max_requests: int = 10, window_seconds: int = 60) -> 
     try:
         count = frappe.cache.incr(cache_key)
         if count == 1:
-            # First request in this window — set the expiry.  Done after INCR
+            # First request in this window - set the expiry.  Done after INCR
             # so the key always has a TTL even if EXPIRE was never called.
             frappe.cache.expire(cache_key, window_seconds)
         return int(count) <= max_requests
     except Exception:
-        # Fail open on Redis errors — a broken cache must not take down the form.
+        # Fail open on Redis errors - a broken cache must not take down the form.
         return True
 
 

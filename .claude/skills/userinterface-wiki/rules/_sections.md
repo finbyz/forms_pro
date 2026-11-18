@@ -13,7 +13,7 @@ The section ID (in parentheses) is the filename prefix used to group rules.
 ## 2. Timing Functions (spring, easing, duration, none)
 
 **Impact:** HIGH
-**Description:** Choosing the right timing function—spring, easing curve, or no animation—based on whether motion is user-driven, system-driven, or high-frequency.
+**Description:** Choosing the right timing function-spring, easing curve, or no animation-based on whether motion is user-driven, system-driven, or high-frequency.
 
 ## 3. Exit Animations (exit, presence, mode, nested)
 

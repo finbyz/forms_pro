@@ -1,5 +1,5 @@
 /**
- * Google reCAPTCHA v3 — invisible, score-based.
+ * Google reCAPTCHA v3 - invisible, score-based.
  *
  * The script is loaded lazily the first time a token is needed, so forms with
  * CAPTCHA switched off never pull in Google's script at all.
@@ -48,7 +48,7 @@ function loadScript(siteKey: string): Promise<void> {
 /**
  * Mint a reCAPTCHA token for `action`.
  *
- * Returns null when no site key is configured — the caller submits without a
+ * Returns null when no site key is configured - the caller submits without a
  * token and the server decides whether that is acceptable. Never swallow a
  * failure into a silent success here: if CAPTCHA is required server-side, the
  * submission is rejected there rather than being waved through.

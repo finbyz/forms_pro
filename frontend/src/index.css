@@ -302,7 +302,7 @@
  * Form theming (Design tab).
  *
  * Scoped to `.fp-themed`, which formTheme.ts only adds when the form carries a
- * complete token set — so every var() below always resolves. An unthemed form
+ * complete token set - so every var() below always resolves. An unthemed form
  * never matches these rules and keeps frappe-ui's own styling untouched.
  *
  * Do not add `inherit` fallbacks here: on an unset token that resolves to the

@@ -21,7 +21,7 @@ function defaultFieldname(label: string): string {
 
 // Replace a form's full field list via REST so the builder/public page load a
 // known layout. row_index defaults to the array position, which keeps every
-// field on its own row — fine for step tests, which don't care about columns.
+// field on its own row - fine for step tests, which don't care about columns.
 export async function setFormFields(
   apiContext: APIRequestContext,
   formId: string,

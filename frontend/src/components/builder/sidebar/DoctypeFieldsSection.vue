@@ -66,7 +66,7 @@ async function pickDoctype(v: { value: string } | string) {
     const { changed, seeded, hadMappings } = await editFormStore.setTargetDoctype(doctype);
     if (!changed) return;
     if (hadMappings) {
-        toast.warning("Target DocType changed — existing field mappings need review.");
+        toast.warning("Target DocType changed - existing field mappings need review.");
     } else if (seeded) {
         toast.success(`Added ${seeded} required field${seeded === 1 ? "" : "s"} from ${doctype}`);
     } else {

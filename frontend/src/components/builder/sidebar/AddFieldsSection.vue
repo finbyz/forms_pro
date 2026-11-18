@@ -118,7 +118,7 @@ function toggle(label: string) {
             JSON.stringify(collapsed.value)
         );
     } catch {
-        /* private mode — collapsing just won't persist */
+        /* private mode - collapsing just won't persist */
     }
 }
 

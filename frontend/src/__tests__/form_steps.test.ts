@@ -25,7 +25,7 @@ describe("grouping fields into steps", () => {
 
   /**
    * An empty step on the live form is a page with a heading, no fields and a
-   * Next button — nothing for the visitor to do. The builder still shows it so
+   * Next button - nothing for the visitor to do. The builder still shows it so
    * it can be filled or removed; only the rendered form skips it.
    */
   it("drops an empty middle step when asked", () => {
@@ -90,7 +90,7 @@ describe("moving a field between steps", () => {
   /**
    * Emptying the first step leaves its Page Break at the head of the list,
    * which this representation reads as *naming* the remaining step rather than
-   * separating two. The empty step therefore collapses — which is what we want
+   * separating two. The empty step therefore collapses - which is what we want
    * anyway: a step with nothing in it is not a page worth showing.
    */
   it("collapses the first step when its last field leaves", () => {

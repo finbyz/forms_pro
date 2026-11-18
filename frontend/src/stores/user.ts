@@ -53,7 +53,7 @@ export const useUser = defineStore("user", () => {
           await userTeamsResource.fetch();
         }
       } catch {
-        // Guest or unauthenticated session — silent fallback
+        // Guest or unauthenticated session - silent fallback
       }
     })();
     return initPromise;

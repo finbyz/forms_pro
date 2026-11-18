@@ -112,7 +112,7 @@ test.describe("Heading fields", () => {
       },
     });
 
-    // Guest submits — heading must not cause a server-side validation error
+    // Guest submits - heading must not cause a server-side validation error
     const guestCtx = await browser.newContext();
     const guestPage = await guestCtx.newPage();
     const submissionPage = new SubmissionPage(guestPage);

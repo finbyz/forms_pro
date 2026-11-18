@@ -16,7 +16,7 @@ def get_context(context):
     context.csrf_token = csrf_token
 
     # Allow framing only for the public form renderer (embed use-case).
-    # Builder and management routes must not be embeddable — they are admin
+    # Builder and management routes must not be embeddable - they are admin
     # surfaces and allowing any origin to frame them is a clickjacking risk.
     #
     # The public renderer is recognised by its path, /forms/p/<route>. An

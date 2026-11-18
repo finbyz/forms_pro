@@ -13,7 +13,7 @@ export default defineConfig({
             buildConfig: {
                 // The /forms route serves www/forms.py + forms.html (see
                 // hooks.py website_route_rules). Write the entry there directly so a
-                // plain `vite build` is complete — frontend.html has no .py beside it
+                // plain `vite build` is complete - frontend.html has no .py beside it
                 // and was never served.
                 indexHtmlPath: "../forms_pro/www/forms.html",
                 emptyOutDir: true,

@@ -163,7 +163,7 @@ class FormMappingEngine:
     def _set_table_rows(self, target_doc: Document, df, val: Any) -> Any:
         """
         A Table form field collects a list of row dicts, which is exactly what a
-        Frappe child table wants — but only the child DocType's own fields may
+        Frappe child table wants - but only the child DocType's own fields may
         be set, or insert() raises on unknown columns.
         """
         if isinstance(val, str):

@@ -35,7 +35,7 @@ const isSaving = computed(() => editFormStore.isSaving);
 const isDirty = computed(() => editFormStore.isUnsaved);
 const isPublished = computed(() => editFormStore.isPublished);
 
-// Saving only touches the draft now — visitors keep seeing the published
+// Saving only touches the draft now - visitors keep seeing the published
 // snapshot until "Update published form" is pressed.
 const hasUnpublishedChanges = computed(() => editFormStore.hasUnpublishedChanges);
 const isPublishing = ref(false);
@@ -44,7 +44,7 @@ const isPublishing = ref(false);
  * One status, one action.
  *
  * The draft saves itself, so save state is reported as a quiet phrase rather
- * than a button — a "Save" button you never need to press is just noise. The
+ * than a button - a "Save" button you never need to press is just noise. The
  * publish button only appears when pressing it would actually do something;
  * when the live form already matches the draft there is nothing to say beyond
  * "Published".
@@ -57,7 +57,7 @@ const saveStatus = computed(() => {
 
 const saveTooltip = computed(() => {
     if (isSaving.value) return "Saving your draft…";
-    if (isDirty.value) return "Your draft saves automatically — ⌘S to save now";
+    if (isDirty.value) return "Your draft saves automatically - ⌘S to save now";
     return "All changes saved to your draft";
 });
 
@@ -71,7 +71,7 @@ const publishLabel = computed(() =>
 
 const publishTooltip = computed(() => {
     if (!isPublished.value) return "Make this form publicly available";
-    return "Visitors still see the previous version — press to push your changes live";
+    return "Visitors still see the previous version - press to push your changes live";
 });
 
 async function onPublish() {
@@ -108,7 +108,7 @@ async function onSave() {
     }
 }
 
-// The draft autosaves, but ⌘S / Ctrl+S is muscle memory — honour it rather
+// The draft autosaves, but ⌘S / Ctrl+S is muscle memory - honour it rather
 // than letting the browser open a save-page dialog over the builder.
 function onSaveShortcut(e: KeyboardEvent) {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {

@@ -1,5 +1,5 @@
 /**
- * Pure layout-grid helpers — no component imports, safe for unit tests.
+ * Pure layout-grid helpers - no component imports, safe for unit tests.
  *
  * The layout invariant: every field carries (row_index, column_index,
  * cell_index) and row_index is globally unique per row across the whole
@@ -53,7 +53,7 @@ export function compact(fields: FormField[]): void {
   }
 
   // Remap distinct column_index values within each row to 0..M-1
-  // (cells sharing a column_index stay grouped — multi-cell columns preserved)
+  // (cells sharing a column_index stay grouped - multi-cell columns preserved)
   const rowColsMap = new Map<number, Set<number>>();
   for (const f of fields) {
     const r = f.row_index!;

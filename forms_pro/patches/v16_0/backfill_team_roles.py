@@ -1,7 +1,7 @@
 import frappe
 
 # FP Team Member gained a `role`. Existing rows predate it, so everyone would
-# read as a plain Member — including owners, who would lose admin access to
+# read as a plain Member - including owners, who would lose admin access to
 # their own team. Owners become Admin; everyone else keeps Member.
 def execute():
     frappe.reload_doc("forms_pro", "doctype", "fp_team_member")

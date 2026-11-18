@@ -148,7 +148,7 @@ class FPTeam(Document):
         """
         Every member can read the team; only admins can write or re-share it.
 
-        Membership — not the DocShare — is what the API authorises against, but
+        Membership - not the DocShare - is what the API authorises against, but
         keeping the share in step means desk access matches the app.
         """
         is_admin = role == ROLE_ADMIN

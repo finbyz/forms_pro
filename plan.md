@@ -1,4 +1,4 @@
-# Forms Pro Fork — Frappe v16 Compatibility & General-Purpose Form Platform Plan
+# Forms Pro Fork - Frappe v16 Compatibility & General-Purpose Form Platform Plan
 
 **File:** `plan.md`  
 **Project:** Fork and extend `bwhtech/forms_pro`  
@@ -335,7 +335,7 @@ However, several current implementation decisions must be corrected before exten
 
 ---
 
-# 5. Critical Upstream Architecture Problem — DocType Mutation
+# 5. Critical Upstream Architecture Problem - DocType Mutation
 
 Current `Form.on_update()` calls:
 
@@ -390,7 +390,7 @@ This should be protected by automated regression tests.
 
 ---
 
-# 6. Second Upstream Architecture Problem — Target DocType Pollution
+# 6. Second Upstream Architecture Problem - Target DocType Pollution
 
 Current Forms Pro may add target fields such as:
 
@@ -1832,7 +1832,7 @@ Target: Some Submittable DocType
 
 ---
 
-# 38. Builder UX — Form Studio
+# 38. Builder UX - Form Studio
 
 Recommended top-level studio:
 
@@ -2170,7 +2170,7 @@ Do not create database writes for every undo step.
 Draft autosave:
 
 ```text
-debounce 1–2 seconds after changes
+debounce 1-2 seconds after changes
 ```
 
 UI:
@@ -2380,7 +2380,7 @@ Do not make arbitrary CSS mandatory for normal users.
 
 ---
 
-# 59. Success Page Designer — First-Class Feature
+# 59. Success Page Designer - First-Class Feature
 
 Success experience should not be only:
 
@@ -3529,7 +3529,7 @@ Do not include PII.
 
 Support two reliable patterns.
 
-## Pattern A — External thank-you URL
+## Pattern A - External thank-you URL
 
 ```text
 submit
@@ -3541,7 +3541,7 @@ redirect customer website /thank-you
 
 Customer tracks page view/conversion normally.
 
-## Pattern B — Embedded event
+## Pattern B - Embedded event
 
 ```text
 iframe submit
@@ -4932,7 +4932,7 @@ throughout the codebase.
 
 ---
 
-## Phase 0 — Fork, Baseline, Reproduction
+## Phase 0 - Fork, Baseline, Reproduction
 
 Deliver:
 
@@ -4955,7 +4955,7 @@ all current upstream failures reproduced or explicitly marked unable to reproduc
 
 ---
 
-## Phase 1 — Frappe v16 Compatibility
+## Phase 1 - Frappe v16 Compatibility
 
 Work:
 
@@ -4989,7 +4989,7 @@ This phase is the **highest priority**.
 
 ---
 
-## Phase 2 — Remove Destructive Target Mutation
+## Phase 2 - Remove Destructive Target Mutation
 
 Work:
 
@@ -5009,7 +5009,7 @@ saving form cannot alter target metadata
 
 ---
 
-## Phase 3 — Generic Form Schema & Mapping Engine
+## Phase 3 - Generic Form Schema & Mapping Engine
 
 Work:
 
@@ -5034,7 +5034,7 @@ same engine works on multiple unrelated DocTypes
 
 ---
 
-## Phase 4 — Submission Architecture
+## Phase 4 - Submission Architecture
 
 Work:
 
@@ -5055,7 +5055,7 @@ submission history independent from target document
 
 ---
 
-## Phase 5 — Publishing / Versioning / Lifecycle
+## Phase 5 - Publishing / Versioning / Lifecycle
 
 Work:
 
@@ -5075,7 +5075,7 @@ draft edits do not affect live version
 
 ---
 
-## Phase 6 — Builder UX Enhancement
+## Phase 6 - Builder UX Enhancement
 
 Work:
 
@@ -5099,7 +5099,7 @@ normal business user can build without technical field editing
 
 ---
 
-## Phase 7 — Success Page Designer
+## Phase 7 - Success Page Designer
 
 Work:
 
@@ -5121,7 +5121,7 @@ client can visually build post-submit experience
 
 ---
 
-## Phase 8 — Theme / Corporate Design
+## Phase 8 - Theme / Corporate Design
 
 Work:
 
@@ -5141,7 +5141,7 @@ corporate styling without CSS coding
 
 ---
 
-## Phase 9 — Embed
+## Phase 9 - Embed
 
 Work:
 
@@ -5163,7 +5163,7 @@ form works reliably on external test website
 
 ---
 
-## Phase 10 — CAPTCHA & Security Hardening
+## Phase 10 - CAPTCHA & Security Hardening
 
 Work:
 
@@ -5187,7 +5187,7 @@ Some baseline security fixes should happen earlier even if this phase contains f
 
 ---
 
-## Phase 11 — Analytics & Tracking
+## Phase 11 - Analytics & Tracking
 
 Work:
 
@@ -5209,7 +5209,7 @@ client can measure submissions and conversions
 
 ---
 
-## Phase 12 — Migration / UAT / Production
+## Phase 12 - Migration / UAT / Production
 
 Work:
 
@@ -5304,7 +5304,7 @@ deployment guide
 
 # 174. Release Milestones
 
-## Milestone A — Frappe v16 Stable Fork
+## Milestone A - Frappe v16 Stable Fork
 
 Must include:
 
@@ -5322,7 +5322,7 @@ No new major client features until stable.
 
 ---
 
-## Milestone B — Safe Generic Form Core
+## Milestone B - Safe Generic Form Core
 
 ```text
 non-destructive target behavior
@@ -5334,7 +5334,7 @@ publishing/versioning
 
 ---
 
-## Milestone C — Client Builder Experience
+## Milestone C - Client Builder Experience
 
 ```text
 enhanced Studio
@@ -5350,7 +5350,7 @@ success designer
 
 ---
 
-## Milestone D — Website/Marketing Features
+## Milestone D - Website/Marketing Features
 
 ```text
 embed
@@ -5363,7 +5363,7 @@ archive
 
 ---
 
-## Milestone E — Production
+## Milestone E - Production
 
 ```text
 migration

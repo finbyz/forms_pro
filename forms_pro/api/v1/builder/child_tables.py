@@ -32,7 +32,7 @@ ALLOWED_COLUMN_TYPES = (
 
 # Frappe refuses these as fieldnames. It auto-suffixes when it derives the name
 # from a label itself, but throws InvalidFieldNameError when the name is set
-# explicitly — which is what we do — so handle them here.
+# explicitly - which is what we do - so handle them here.
 RESERVED_FIELDNAMES = frozenset(
     {
         "name",

@@ -10,7 +10,7 @@ The dev bench has `frappe_factory_bot` installed alongside Forms Pro (`apps/frap
 ## Rules
 
 1. **Never** call `frappe.new_doc(...)` or `frappe.get_doc({...}).insert()` directly in a test to spin up a fixture. Use a factory.
-2. One factory per doctype. File name: `<snake_case_doctype>_factory.py` inside `forms_pro/tests/factories/`. **Naming exception**: when a doctype is used in a narrow domain context (e.g. the generic `"DocType"` doctype acting as a placeholder for a Form's linked DocType), name the factory after the domain — `LinkedFormDoctypeFactory`, not `DoctypeFactory`.
+2. One factory per doctype. File name: `<snake_case_doctype>_factory.py` inside `forms_pro/tests/factories/`. **Naming exception**: when a doctype is used in a narrow domain context (e.g. the generic `"DocType"` doctype acting as a placeholder for a Form's linked DocType), name the factory after the domain - `LinkedFormDoctypeFactory`, not `DoctypeFactory`.
 3. Factory class name: `<PascalCaseDocType>Factory`, subclassing `BaseFactory[<DocClass>]` (parameterise the generic with the actual `Document` subclass for type hints).
 4. `default_attributes` must only set the minimum fields required for `.insert()` to succeed. Use `Faker` (`_fake = Faker()`) with `_fake.unique.*` when a field must be unique.
 5. Reuse the factory bot's primitives instead of reinventing them:
@@ -24,7 +24,7 @@ The dev bench has `frappe_factory_bot` installed alongside Forms Pro (`apps/frap
 
 ## Authoring a factory
 
-Template — replace placeholders. Note the generic `BaseFactory[FooBar]` typing.
+Template - replace placeholders. Note the generic `BaseFactory[FooBar]` typing.
 
 ```python
 from typing import Any
@@ -62,10 +62,10 @@ class FooBarFactory(BaseFactory[FooBar]):
 ```
 
 Reference existing factories:
-- `forms_pro/tests/factories/user_factory.py` — `Faker.unique`, `with_forms_pro_role` trait that seeds a child table.
-- `forms_pro/tests/factories/fp_team_factory.py` — minimal default attributes.
-- `forms_pro/tests/factories/user_invitation_factory.py` — overrides-aware defaults + `to_forms_pro_app` trait.
-- `forms_pro/tests/factories/form_factory.py` + `linked_form_doctype_factory.py` — pattern for a doctype with non-trivial dependencies; defaults lazy-create the placeholder DocType and team.
+- `forms_pro/tests/factories/user_factory.py` - `Faker.unique`, `with_forms_pro_role` trait that seeds a child table.
+- `forms_pro/tests/factories/fp_team_factory.py` - minimal default attributes.
+- `forms_pro/tests/factories/user_invitation_factory.py` - overrides-aware defaults + `to_forms_pro_app` trait.
+- `forms_pro/tests/factories/form_factory.py` + `linked_form_doctype_factory.py` - pattern for a doctype with non-trivial dependencies; defaults lazy-create the placeholder DocType and team.
 
 ## Gotchas
 
@@ -74,10 +74,10 @@ Reference existing factories:
 `BaseFactory._attach_del` swaps the returned doc's class so its `__del__` runs cleanup. Python invokes `__del__` when the doc is GC'd. If you chain `Factory.create().name` and discard the doc, the cleanup may run **before** the FK is used downstream, deleting the doc you just relied on.
 
 ```python
-# Risky — DocType may be GC'd before the Form insert reads its name.
+# Risky - DocType may be GC'd before the Form insert reads its name.
 fk = MyDocTypeFactory.create().name
 
-# Safe — binding keeps the doc alive for the test's lifetime.
+# Safe - binding keeps the doc alive for the test's lifetime.
 parent = MyDocTypeFactory.create()
 fk = parent.name
 ```
@@ -86,7 +86,7 @@ For factories that do not need destructive cleanup (e.g. DocTypes whose unique r
 
 ### `before_insert` / `validate` can clobber overrides
 
-Some doctypes hard-set fields during `before_insert` (e.g. `Form.before_insert` forces `is_published = False`). Passing `is_published=1` as a factory override is silently overwritten — the override is merged into the dict that becomes the new doc, but `before_insert` runs after that and overwrites the attribute.
+Some doctypes hard-set fields during `before_insert` (e.g. `Form.before_insert` forces `is_published = False`). Passing `is_published=1` as a factory override is silently overwritten - the override is merged into the dict that becomes the new doc, but `before_insert` runs after that and overwrites the attribute.
 
 Patch post-insert when this matters:
 
@@ -96,7 +96,7 @@ form.is_published = 1
 form.save(ignore_permissions=True)
 ```
 
-Rule of thumb: if the doctype hard-sets a field in `before_insert`, `validate`, or `before_validate`, factory overrides cannot reach it — touch the field after `.create()` and save again.
+Rule of thumb: if the doctype hard-sets a field in `before_insert`, `validate`, or `before_validate`, factory overrides cannot reach it - touch the field after `.create()` and save again.
 
 ## Consuming factories in tests
 

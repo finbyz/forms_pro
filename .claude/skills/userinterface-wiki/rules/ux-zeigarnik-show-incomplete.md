@@ -24,7 +24,7 @@ function Dashboard({ profile }) {
     <div>
       {!profile.isComplete && (
         <Banner>
-          Complete your profile — {profile.completionPercent}% done
+          Complete your profile - {profile.completionPercent}% done
         </Banner>
       )}
       <DashboardContent />

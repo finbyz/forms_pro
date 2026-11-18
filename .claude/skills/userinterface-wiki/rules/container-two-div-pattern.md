@@ -8,7 +8,7 @@ tags: container, measure, motion
 
 Use an outer animated div and an inner measured div. Never measure and animate the same element.
 
-**Incorrect (measure and animate same element — creates feedback loop):**
+**Incorrect (measure and animate same element - creates feedback loop):**
 
 ```tsx
 function AnimatedContainer({ children }) {

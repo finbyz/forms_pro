@@ -54,7 +54,7 @@ describe("insertFieldAtStepEnd", () => {
   });
 
   it("gives a unique row when adding to an empty trailing step", () => {
-    // Step 0: rows 0,1 — Step 1: empty (just the Page Break at row 2)
+    // Step 0: rows 0,1 - Step 1: empty (just the Page Break at row 2)
     const fields = [
       dataField(0, "a"),
       dataField(1, "b"),
@@ -93,7 +93,7 @@ describe("insertFieldAtStepEnd", () => {
   });
 
   it("shifts later steps' rows when inserting into a middle step", () => {
-    // Step 0: row 0 — Step 1: row 2 — Step 2: row 4
+    // Step 0: row 0 - Step 1: row 2 - Step 2: row 4
     const fields = [
       dataField(0, "a"),
       pageBreak(1, "Step 2"),

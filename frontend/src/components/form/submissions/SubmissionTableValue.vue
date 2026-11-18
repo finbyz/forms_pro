@@ -104,7 +104,7 @@ const columns = computed<ColumnDef[]>(() => {
 });
 
 function formatCellValue(val: any): string {
-    if (val === null || val === undefined || val === "") return "–";
+    if (val === null || val === undefined || val === "") return "-";
     if (typeof val === "boolean") return val ? "Yes" : "No";
     if (typeof val === "object") {
         try {

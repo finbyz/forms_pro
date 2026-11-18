@@ -42,4 +42,4 @@ function DateInput({ onChange }) {
 }
 ```
 
-Reference: Postel, J. (1980). RFC 761 — Transmission Control Protocol.
+Reference: Postel, J. (1980). RFC 761 - Transmission Control Protocol.

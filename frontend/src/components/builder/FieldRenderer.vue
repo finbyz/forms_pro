@@ -58,7 +58,7 @@ const isDisabled = computed(() => props.disabled || !!fieldData.value.read_only)
 
 <template>
     <div class="w-full flex flex-col gap-2">
-        <!-- inline: Switch / Checkbox — input precedes label -->
+        <!-- inline: Switch / Checkbox - input precedes label -->
         <div v-if="layout === 'inline'" class="w-full flex gap-2 my-2">
             <RenderField
                 v-model="modelValue"

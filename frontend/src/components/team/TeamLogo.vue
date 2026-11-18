@@ -13,7 +13,7 @@ const props = withDefaults(defineProps<Props>(), {
 
 const AVATAR_BASE = "/assets/forms_pro/avatars/avatar-";
 
-/** Derives a stable 1–50 index from the team name (length + first/last char) so the same name always maps to the same avatar when no logoUrl is set. */
+/** Derives a stable 1-50 index from the team name (length + first/last char) so the same name always maps to the same avatar when no logoUrl is set. */
 function avatarIndex(name: string): number {
     const n = name.length;
     if (n === 0) return 1;

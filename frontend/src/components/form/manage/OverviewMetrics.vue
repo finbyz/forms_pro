@@ -116,7 +116,7 @@ function goToBuilder() {
             </div>
             <div class="mt-2.5">
                 <div class="text-lg font-semibold text-ink-gray-9 truncate tracking-tight" :title="targetDocType">
-                    {{ targetDocType || "—" }}
+                    {{ targetDocType || "-" }}
                 </div>
                 <div class="flex items-center justify-between mt-1 text-xs text-ink-gray-5">
                     <span class="truncate max-w-[120px]">{{ formData?.record_strategy || "Create New" }}</span>
