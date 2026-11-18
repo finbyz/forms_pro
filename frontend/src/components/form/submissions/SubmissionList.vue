@@ -12,6 +12,7 @@ import SubmissionDetails from "@/components/form/submissions/SubmissionDetails.v
 import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { toast } from "vue-sonner";
+import { parseMappingWarnings } from "@/utils/mappingWarnings";
 
 const route = useRoute();
 const router = useRouter();
@@ -258,7 +259,8 @@ const dropdownItems = computed(() => [
             </span>
             <Badge
                 v-else-if="column.key === 'submission_status'"
-                :label="row.submission_status"
+                :label="parseMappingWarnings(row.mapping_warnings).length ? `${row.submission_status} · Mapping warning` : row.submission_status"
+                :theme="parseMappingWarnings(row.mapping_warnings).length ? 'orange' : 'gray'"
                 :variant="row.submission_status === 'Submitted' ? 'subtle' : 'outline'"
             />
             <span v-else-if="column.key === 'creation'" class="text-sm text-ink-gray-6">

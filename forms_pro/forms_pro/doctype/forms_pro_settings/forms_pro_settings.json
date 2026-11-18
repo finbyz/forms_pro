@@ -9,9 +9,59 @@
         "recaptcha_secret_key",
         "default_score_threshold",
         "require_captcha_for_public_forms",
-        "allowed_embed_origins"
+        "allowed_embed_origins",
+        "watermark_section",
+        "watermark_enabled",
+        "watermark_label",
+        "watermark_url",
+        "stylesheet_section",
+        "default_stylesheet_url",
+        "allowed_stylesheet_hosts"
     ],
     "fields": [
+        {
+            "fieldname": "stylesheet_section",
+            "fieldtype": "Section Break",
+            "label": "Public Form Stylesheet"
+        },
+        {
+            "fieldname": "default_stylesheet_url",
+            "fieldtype": "Data",
+            "label": "Default Stylesheet URL",
+            "description": "https:// address used by every public form that has no stylesheet of its own."
+        },
+        {
+            "fieldname": "allowed_stylesheet_hosts",
+            "fieldtype": "Small Text",
+            "label": "Allowed Stylesheet Hosts",
+            "description": "One host per line, for example assets.megasol.ch. Leave empty to allow any https host."
+        },
+        {
+            "fieldname": "watermark_section",
+            "fieldtype": "Section Break",
+            "label": "Public Form Watermark"
+        },
+        {
+            "fieldname": "watermark_enabled",
+            "fieldtype": "Check",
+            "label": "Show Watermark on All Public Forms",
+            "default": "0"
+        },
+        {
+            "fieldname": "watermark_label",
+            "fieldtype": "Data",
+            "label": "Watermark Label",
+            "default": "Built by FinByz Tech",
+            "depends_on": "watermark_enabled"
+        },
+        {
+            "fieldname": "watermark_url",
+            "fieldtype": "Data",
+            "label": "Watermark Link",
+            "default": "https://finbyz.tech",
+            "description": "Leave blank for a text-only watermark. Applies to all forms immediately after saving.",
+            "depends_on": "watermark_enabled"
+        },
         {
             "fieldname": "captcha_provider",
             "fieldtype": "Select",

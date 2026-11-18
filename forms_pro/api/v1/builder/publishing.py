@@ -9,6 +9,7 @@ import frappe
 from frappe import _
 
 from forms_pro.services.publishing.compiler import FormCompiler
+from forms_pro.services.mapping.rules import mapping_warnings
 
 
 def _require_write(form_id: str) -> None:
@@ -49,6 +50,7 @@ def get_publish_state(form_id: str) -> dict:
         draft_hash = None
 
     return {
+        "mapping_warnings": mapping_warnings(form),
         "is_published": bool(form.is_published),
         "active_version": active,
         "version_number": version_number,

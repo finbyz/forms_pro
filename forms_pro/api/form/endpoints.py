@@ -2,6 +2,7 @@ import frappe
 from frappe import _
 from frappe.share import add_docshare, remove
 
+from forms_pro.services.form_settings import public_stylesheet_url
 from forms_pro.services.security import captcha as captcha_service
 from forms_pro.api.user import get_user
 from forms_pro.forms_pro.doctype.form.form import Form
@@ -88,6 +89,7 @@ _PRIVATE_FORM_KEYS = (
     "modified",
     "linked_team_id",
     "linked_team_name",
+    "primary_team_name",
     "record_strategy",
     "match_field",
     "target_doctype",

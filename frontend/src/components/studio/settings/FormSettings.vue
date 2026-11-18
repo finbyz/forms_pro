@@ -8,6 +8,9 @@ import { useEditForm } from "@/stores/editForm";
 import { validateFormRoute } from "@/utils/form_generator";
 import { sameHtml } from "@/utils/html_equivalence";
 import { toast } from "vue-sonner";
+import WatermarkSettings from "./WatermarkSettings.vue";
+import MappingWarnings from "@/components/submissions/MappingWarnings.vue";
+import { safeWebUrl } from "@/utils/formStylesheet";
 
 const editFormStore = useEditForm();
 
@@ -16,6 +19,8 @@ const original = computed(() => editFormStore.originalFormData || {});
 
 const local = ref({
   route: "",
+  stylesheet_url: "",
+  match_field: "",
   access_mode: "Public" as "Public" | "Requires Login" | "Internal Only",
   record_strategy: "Create New" as "Create New" | "Update Existing" | "Collect Submission Only",
   create_target_fields: false,
@@ -45,11 +50,11 @@ const accessModeOptions = [
   { label: "Requires Login", value: "Requires Login" },
 ] as const;
 
-const recordStrategyOptions = [
-  { label: "Create New", value: "Create New" },
-  { label: "Update Existing", value: "Update Existing" },
+const recordStrategyOptions = computed(() => [
+  { label: form.value.target_doctype === "Lead" ? "Create or update Lead by email" : "Create New", value: "Create New" },
+  { label: form.value.target_doctype === "Lead" ? "Update Lead by email (create if new)" : "Update Existing", value: "Update Existing" },
   { label: "Collect Submission Only", value: "Collect Submission Only" },
-] as const;
+]);
 
 const successModeOptions = [
   { label: "Designed Page", value: "Designed Page" },
@@ -75,7 +80,7 @@ async function setTargetDoctype(value: string) {
   if (!changed) return;
   if (hadMappings) {
     toast.warning(
-      "Target DocType changed — existing field mappings point at the old DocType and need review."
+      "Target DocType changed - existing field mappings point at the old DocType and need review."
     );
   } else if (seeded) {
     toast.success(`Added ${seeded} required field${seeded === 1 ? "" : "s"} from ${value}`);
@@ -108,6 +113,8 @@ watch(
         if (!data) return;
         const fresh = {
             route: data.route ?? "",
+            stylesheet_url: data.stylesheet_url ?? "",
+            match_field: data.match_field ?? "",
             // Keep the two in step: a legacy form may carry login_required
             // without a matching access_mode.
             access_mode:
@@ -256,6 +263,20 @@ function saveSetting(key: string, value: any) {
 }
 
 const savingRoute = ref(false);
+const stylesheetError = ref("");
+const matchFieldOptions = computed(() => (editFormStore.doctypeFields ?? [])
+  .filter((field: any) => ["Data", "Email", "Link", "Select", "Phone", "Number"].includes(field.fieldtype))
+  .map((field: any) => ({ label: field.label || field.fieldname, value: field.fieldname })));
+
+function saveStylesheet() {
+  const url = local.value.stylesheet_url.trim();
+  if (url && !safeWebUrl(url)) {
+    stylesheetError.value = "Enter a complete http:// or https:// stylesheet address.";
+    return;
+  }
+  stylesheetError.value = "";
+  saveSetting("stylesheet_url", url);
+}
 
 async function updateRoute() {
   savingRoute.value = true;
@@ -383,12 +404,17 @@ async function updateRoute() {
                 Set this to list that DocType's fields in the builder sidebar.
               </p>
             </div>
-            <!--
-              Strategy is hidden: every submission creates a new record.
-              "Update Existing" needs a rule for finding the record to update,
-              which the builder has no way to set, so it never worked. Restore
-              this block to bring the choice back.
-            -->
+            <div class="flex flex-col gap-2">
+              <label class="text-sm text-ink-gray-6">Record Strategy</label>
+              <FormControl type="select" variant="subtle" size="sm" :options="recordStrategyOptions" v-model="local.record_strategy" @update:modelValue="updateRecordStrategy" />
+              <p v-if="form.target_doctype === 'Lead'" class="text-xs text-ink-gray-5">Lead forms always match by email: update the existing Lead or create one when no match exists. Map an email field to email_id.</p>
+              <template v-else-if="local.record_strategy === 'Update Existing'">
+                <label class="text-sm text-ink-gray-6">Match Existing Records By</label>
+                <FormControl type="select" variant="subtle" size="sm" :options="matchFieldOptions" v-model="local.match_field" @update:modelValue="saveSetting('match_field', local.match_field)" />
+                <p class="text-xs text-ink-gray-5">Update the matching record, or create one if no match exists. The matching field must be mapped and filled in.</p>
+              </template>
+            </div>
+            <MappingWarnings :warnings="editFormStore.publishState?.mapping_warnings" />
             <div class="flex items-start justify-between gap-4 pt-1">
               <div>
                 <label class="text-sm text-ink-gray-8">Create Missing Fields on {{ form.target_doctype || "Target DocType" }}</label>
@@ -437,6 +463,17 @@ async function updateRoute() {
             </div>
           </div>
         </section>
+
+        <section class="bg-surface-base rounded-6 border border-outline-gray-1 p-5">
+          <h3 class="text-base-semibold text-ink-gray-8 mb-5">Website Stylesheet</h3>
+          <div class="space-y-2">
+            <FormControl type="text" label="Stylesheet URL" variant="subtle" size="sm" v-model="local.stylesheet_url" placeholder="https://example.com/forms.css" @update:modelValue="markEditing('stylesheet_url')" @blur="saveStylesheet" />
+            <p v-if="stylesheetError" role="alert" class="text-xs text-ink-red-7">{{ stylesheetError }}</p>
+            <p class="text-xs text-ink-gray-5">Loaded inside this public form and its website embed after publishing. Use form selectors or the .fp-public-form container to style it. Keep the same URL to maintain your CSS centrally.</p>
+          </div>
+        </section>
+
+        <WatermarkSettings />
 
         <!-- Thank-you message (conditional) -->
         <section

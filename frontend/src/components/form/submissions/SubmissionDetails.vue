@@ -6,6 +6,7 @@ import { toast } from "vue-sonner";
 import { formatDateTime } from "@/utils/date";
 import { Fieldtype } from "@/types/formfield";
 import SubmissionFieldValue from "@/components/form/submissions/SubmissionFieldValue.vue";
+import MappingWarnings from "@/components/submissions/MappingWarnings.vue";
 
 const props = defineProps<{
     submissionId: string;
@@ -117,6 +118,7 @@ const formFields = computed(() => {
             "status",
             "target_doctype",
             "target_name",
+            "mapping_warnings",
             "fp_submission_status",
             "docstatus",
             "doctype",
@@ -141,6 +143,7 @@ const formFields = computed(() => {
 <template>
     <div v-if="submissionResource.loading" class="text-sm text-ink-gray-5 py-4">Loading...</div>
     <div v-else-if="submissionData" class="flex flex-col gap-4">
+        <MappingWarnings :warnings="submissionData.mapping_warnings" />
         <div class="flex flex-col gap-4">
             <div class="grid grid-cols-3 gap-3 text-sm py-2">
                 <template v-for="item in gridItems" :key="item.key">

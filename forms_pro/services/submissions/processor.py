@@ -6,6 +6,7 @@ through the TargetAdapter interface.
 from __future__ import annotations
 
 import json
+from contextlib import nullcontext
 from datetime import datetime
 from typing import Any
 
@@ -14,12 +15,18 @@ from frappe import _
 
 from forms_pro.services.authoring.target_fields import build_links
 from forms_pro.services.mapping.adapters import get_adapter
+from forms_pro.services.mapping.rules import effective_target, mapping_warnings, matching_field
 from forms_pro.utils.form_generator import (
     LINKED_FORM_FIELDOPTIONS,
     SUBMISSION_STATUS_FIELDOPTIONS,
 )
 from forms_pro.services.publishing.compiler import FormCompiler
 from forms_pro.services.publishing.published_fields import published_fields, resolve_version
+
+#: Records in these states are finished with: a public form may not reopen them.
+PROTECTED_STATUSES = {
+    "Lead": ("Converted", "Do Not Contact", "Lost Quotation"),
+}
 
 
 class SubmissionProcessor:
@@ -43,6 +50,12 @@ class SubmissionProcessor:
         # Validation and mapping use these, not the draft (FB-LOG-01).
         self.version = resolve_version(self.form_doc, version)
         self.fields = fields if fields is not None else published_fields(self.form_doc, self.version)
+        runtime_json = self.version and frappe.db.get_value(
+            "FP Form Version", self.version, "runtime_settings_json"
+        )
+        self.runtime = frappe.parse_json(runtime_json or "{}")
+        self.record_strategy = self.runtime.get("record_strategy") or self.form_doc.record_strategy or "Create New"
+        self.warnings = []
 
     def process(self) -> dict[str, Any]:
         submission = self._create_submission_record()
@@ -57,7 +70,7 @@ class SubmissionProcessor:
             self._update_processing_status(submission.name, "Mapping")
             mapped_data = self._map_to_target()
 
-            if self.form_doc.record_strategy == "Collect Submission Only":
+            if self.record_strategy == "Collect Submission Only":
                 self._update_processing_status(submission.name, "Completed")
                 self._mark_success(submission.name, mapped_data)
                 self._update_target_ref(submission.name, None, "Collect Only")
@@ -66,24 +79,48 @@ class SubmissionProcessor:
 
             self._update_processing_status(submission.name, "Creating")
             adapter = get_adapter(self.form_doc.target_doctype)
-            target_doc = adapter.prepare_document(mapped_data)
-            adapter.after_mapping(target_doc, mapped_data)
-            self._stamp_tracking_fields(target_doc, submission.name)
-            if self.form_doc.owns_target_doctype():
-                # A form-owned DocType mirrors the draft on every save, required
-                # flags included, while visitors fill in the published version.
-                # Which answers are required is the published form's call, and
-                # it was checked above -- including required-only-when-shown
-                # fields, which a column-level mandatory cannot express.
-                target_doc.flags.ignore_mandatory = True
-            target_doc = adapter.persist(target_doc, self.form_doc.record_strategy or "Create New")
+            match_field = matching_field(
+                self.form_doc, self.fields, self.record_strategy,
+                self.runtime.get("match_field", self.form_doc.get("match_field")) or "",
+            )
+            match_value = None
+            if match_field:
+                match_value = mapped_data.get(match_field)
+                definition = adapter.target_meta.get_field(match_field)
+                if definition.options == "Email" or match_field in ("email", "email_id"):
+                    match_value = str(match_value or "").strip().lower()
+                    mapped_data[match_field] = match_value
+            # One lock per matching value: concurrent visitors with the same
+            # address wait for each other, everyone else carries on.
+            lock = adapter.match_lock(match_value) if match_field else nullcontext()
+            with lock:
+                existing = adapter.find_existing({match_field: match_value}) if match_field else None
+                self._warn_about_duplicate_matches(adapter, match_field, existing)
+                operation = "Update" if existing is not None else "Create"
+                self._update_processing_status(submission.name, "Updating" if existing is not None else "Creating")
+                locked = existing is not None and self._is_protected(existing)
+                if locked:
+                    target_doc = existing
+                else:
+                    values = mapped_data if existing is None else self._values_for_update(mapped_data, existing, match_field)
+                    target_doc = adapter.prepare_document(values, existing=existing)
+                    adapter.after_mapping(target_doc, values)
+                    self._stamp_tracking_fields(target_doc, submission.name, keep_existing=existing is not None)
+                    if self.form_doc.owns_target_doctype():
+                        # A form-owned DocType mirrors the draft on every save, required
+                        # flags included, while visitors fill in the published version.
+                        # Which answers are required is the published form's call, and
+                        # it was checked above -- including required-only-when-shown
+                        # fields, which a column-level mandatory cannot express.
+                        target_doc.flags.ignore_mandatory = True
+                    target_doc = adapter.persist(target_doc, "Update Existing" if existing is not None else "Create New")
 
-            self._update_target_ref(submission.name, target_doc.name, self.form_doc.record_strategy or "Create")
+            self._update_target_ref(submission.name, target_doc.name, operation)
             self._update_processing_status(submission.name, "Completed")
             self._mark_success(submission.name, mapped_data)
 
-            self._share_documents(submission.name, target_doc)
-            self._notify_submitted(submission.name, target_doc, self.form_doc.record_strategy or "Create")
+            self._share_documents(submission.name, target_doc if existing is None else None)
+            self._notify_submitted(submission.name, target_doc, operation)
 
             return {
                 "submission_id": submission.name,
@@ -149,7 +186,40 @@ class SubmissionProcessor:
         submission.insert(ignore_permissions=True, ignore_mandatory=True)
         return submission
 
-    def _stamp_tracking_fields(self, target_doc: Any, submission_id: str | None = None) -> None:
+    def _is_protected(self, existing: Any) -> bool:
+        """A closed record is left as it is; the visitor's answers stay on the submission."""
+        closed = PROTECTED_STATUSES.get(self.form_doc.target_doctype, ())
+        if existing.get("status") not in closed:
+            return False
+        self.warnings.append({
+            "fieldname": "status",
+            "label": "status",
+            "message": _("{0} {1} is {2}, so it was not changed. The answers are kept on the submission.").format(
+                self.form_doc.target_doctype, existing.name, existing.get("status")
+            ),
+        })
+        return True
+
+    def _values_for_update(self, mapped: dict[str, Any], existing: Any, match_field: str | None) -> dict[str, Any]:
+        """
+        What a public submission may write to a record that already exists.
+
+        Only empty fields are filled. Values the form's builder fixed (Constant,
+        hidden, read-only) are skipped, since the record's owner may have set
+        them differently on purpose, and anyone who knows an email address could
+        otherwise rewrite that record.
+        """
+        values = {}
+        for key, value in mapped.items():
+            if key == match_field or key in self.fixed_targets:
+                continue
+            if existing.get(key) in (None, "", [], ()):
+                values[key] = value
+        return values
+
+    def _stamp_tracking_fields(
+        self, target_doc: Any, submission_id: str | None = None, keep_existing: bool = False
+    ) -> None:
         """
         Record which form produced this document, on the document itself.
 
@@ -165,8 +235,9 @@ class SubmissionProcessor:
         """
         meta = frappe.get_meta(self.form_doc.target_doctype)
 
-        if meta.has_field(LINKED_FORM_FIELDOPTIONS["fieldname"]):
-            target_doc.set(LINKED_FORM_FIELDOPTIONS["fieldname"], self.form_doc.name)
+        linked = LINKED_FORM_FIELDOPTIONS["fieldname"]
+        if meta.has_field(linked) and not (keep_existing and target_doc.get(linked)):
+            target_doc.set(linked, self.form_doc.name)
 
         if meta.has_field(SUBMISSION_STATUS_FIELDOPTIONS["fieldname"]):
             target_doc.set(SUBMISSION_STATUS_FIELDOPTIONS["fieldname"], self.status)
@@ -217,6 +288,7 @@ class SubmissionProcessor:
         """
         target_meta = frappe.get_meta(self.form_doc.target_doctype)
         mapped: dict[str, Any] = {}
+        self.fixed_targets = set()
 
         for field in self.fields:
             # A field added from the palette carries no `target_field`; the
@@ -225,9 +297,7 @@ class SubmissionProcessor:
             # plainly the column meant, so use it. Without this a hidden field
             # with a preset value was dropped on the floor -- the whole point of
             # "set it, hide it, every submission gets it" silently did nothing.
-            target = field.target_field
-            if not target and target_meta.has_field(field.fieldname):
-                target = field.fieldname
+            target = effective_target(field, target_meta)
             if not target:
                 continue
 
@@ -235,23 +305,44 @@ class SubmissionProcessor:
 
             if mapping_type == "Constant":
                 mapped[target] = field.default
+                self.fixed_targets.add(target)
             elif mapping_type == "Direct":
                 # Hidden and read-only fields are both set by whoever built the
                 # form, never by the visitor, so the payload is ignored for them.
                 if field.hidden or getattr(field, "read_only", 0):
+                    self.fixed_targets.add(target)
                     if field.default not in (None, ""):
                         mapped[target] = field.default
                 else:
                     val = self.form_data.get(field.fieldname)
                     if val is None and getattr(field, "field_key", None):
                         val = self.form_data.get(field.field_key)
-                    mapped[target] = val
+                    if val is not None:
+                        mapped[target] = val
+        self.warnings = mapping_warnings(
+            self.form_doc, self.fields, self.form_data, strategy=self.record_strategy
+        )
         return mapped
+
+    def _warn_about_duplicate_matches(self, adapter, match_field, existing) -> None:
+        """Tell the form owner when more than one record shared the matching value."""
+        count = getattr(adapter, "match_count", None)
+        if existing is None or not isinstance(count, int) or count < 2:
+            return
+        self.warnings.append({
+            "fieldname": match_field,
+            "label": match_field,
+            "message": _(
+                "{0} records already share this value. The oldest one, {1}, was updated. "
+                "Merge the duplicates in {2}."
+            ).format(count, existing.name, self.form_doc.target_doctype),
+        })
 
     def _mark_success(self, submission_name: str, mapped_data: dict[str, Any]) -> None:
         frappe.db.set_value("FP Form Submission", submission_name, {
             "status": "Success",
             "response_json": json.dumps(mapped_data),
+            "mapping_warnings": json.dumps(self.warnings),
         })
 
     def _mark_failed(self, submission_name: str, error: str) -> None:

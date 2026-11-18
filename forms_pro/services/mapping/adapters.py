@@ -9,14 +9,21 @@ persistence semantics.
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 from typing import Any
 
+import hashlib
 import json
 
 import frappe
 from frappe.model.document import Document
+from frappe.utils.synchronization import filelock
+from pypika.functions import Lower, Trim
 
 from forms_pro.utils.media_links import add_media_links
+
+MAX_MATCHES = 20
+MATCH_LOCK_BUCKETS = 64
 
 
 def _as_json_column(value: Any) -> str | None:
@@ -83,9 +90,11 @@ class TargetAdapter:
                 errors.append(f"Mandatory target field '{label}' ({mf}) is not mapped.")
         return errors
 
-    def prepare_document(self, mapped_data: dict[str, Any]) -> Document:
-        doc = frappe.new_doc(self.target_doctype)
+    def prepare_document(self, mapped_data: dict[str, Any], existing: Document | None = None) -> Document:
+        doc = existing if existing is not None else frappe.new_doc(self.target_doctype)
         for fieldname, value in mapped_data.items():
+            if existing is not None and value in (None, "", []):
+                continue
             if self.target_meta.has_field(fieldname):
                 df = self.target_meta.get_field(fieldname)
                 if df.fieldtype == "Table" and isinstance(value, list):
@@ -117,7 +126,46 @@ class TargetAdapter:
         return doc
 
     def find_existing(self, match_rules: dict[str, Any]) -> Document | None:
-        return None
+        from forms_pro.services.mapping.rules import MATCH_FIELD_TYPES
+
+        if len(match_rules) != 1:
+            frappe.throw("Configure exactly one matching field.")
+        fieldname, value = next(iter(match_rules.items()))
+        definition = self.target_meta.get_field(fieldname)
+        if not definition or definition.fieldtype not in MATCH_FIELD_TYPES:
+            frappe.throw("Invalid matching field.")
+        if value in (None, "", []):
+            frappe.throw(f"{definition.label or fieldname} is required to match existing records.")
+        target = frappe.qb.DocType(self.target_doctype)
+        column = target[fieldname]
+        is_email = definition.options == "Email" or fieldname in ("email", "email_id")
+        condition = Lower(Trim(column)) == str(value).strip().lower() if is_email else column == value
+        # Records that already share the value (duplicates from before the rule)
+        # must not block a visitor: the oldest one is updated, and `match_count`
+        # lets the caller tell the form owner about the rest.
+        names = (
+            frappe.qb.from_(target).select(target.name).where(condition)
+            .orderby(target.creation).orderby(target.name).limit(MAX_MATCHES).for_update().run(pluck=True)
+        )
+        self.match_count = len(names)
+        return frappe.get_doc(self.target_doctype, names[0]) if names else None
+
+    @contextmanager
+    def match_lock(self, value: Any):
+        """
+        Serialise submissions that carry the same matching value.
+
+        Two visitors using one address must not both create a record. The lock
+        is keyed on the value (hashed into a fixed number of buckets, so the
+        lock folder stays small) instead of on the whole DocType, so unrelated
+        submissions never wait for each other. Work is committed before the
+        lock is released, otherwise the next visitor would not see the record.
+        """
+        digest = hashlib.sha1(f"{self.target_doctype}:{str(value).strip().lower()}".encode()).hexdigest()
+        bucket = int(digest, 16) % MATCH_LOCK_BUCKETS
+        with filelock(f"fp_match_{bucket}", timeout=30):
+            yield
+            frappe.db.commit()
 
     def _get_mandatory_fieldnames(self) -> set[str]:
         return {

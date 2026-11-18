@@ -5,6 +5,8 @@ import { useEditForm } from "@/stores/editForm";
 import SubmissionFilterBar from "@/components/submissions/SubmissionFilterBar.vue";
 import SubmissionPager from "@/components/submissions/SubmissionPager.vue";
 import { useSubmissionQuery } from "@/composables/useSubmissionQuery";
+import MappingWarnings from "@/components/submissions/MappingWarnings.vue";
+import { parseMappingWarnings } from "@/utils/mappingWarnings";
 
 const editFormStore = useEditForm();
 const expandedRow = ref<string | null>(null);
@@ -20,7 +22,7 @@ const formName = computed(() => editFormStore.originalFormData?.name ?? "");
  * nothing and looked like an answer. Both now go to the database, and `total`
  * counts the filtered set so the pager agrees with what is on screen.
  */
-const submissionQuery = useSubmissionQuery(() => formName.value, { pageLength: 20 });
+const submissionQuery = useSubmissionQuery(() => formName.value, { pageLength: 20, includePayload: true });
 const submissions = computed(() => submissionQuery.rows.value);
 const filteredSubmissions = submissions;
 const total = submissionQuery.total;
@@ -213,6 +215,7 @@ onMounted(() => {
                                 </td>
                                 <td class="px-4 py-3 whitespace-nowrap">
                                     <Badge :label="s.status" :theme="statusTheme(s.status)" variant="subtle" size="sm" />
+                                    <Badge v-if="parseMappingWarnings(s.mapping_warnings).length" label="Mapping warning" theme="orange" variant="subtle" size="sm" class="ml-2" />
                                 </td>
                                 <td class="px-4 py-3 text-ink-gray-7 whitespace-nowrap">
                                     <span v-if="s.target_name" class="font-mono text-2xs bg-surface-gray-2 text-ink-gray-8 px-1.5 py-0.5 rounded border border-outline-gray-1">
@@ -221,10 +224,10 @@ onMounted(() => {
                                     <span v-else class="text-ink-gray-4 italic">No doc linked</span>
                                 </td>
                                 <td class="px-4 py-3 text-ink-gray-5 truncate max-w-[200px]" :title="s.source_url">
-                                    {{ s.source_url || "—" }}
+                                    {{ s.source_url || "-" }}
                                 </td>
                                 <td class="px-4 py-3 text-ink-gray-5 truncate max-w-[120px]">
-                                    {{ s.utm_source || "—" }}
+                                    {{ s.utm_source || "-" }}
                                 </td>
                                 <td class="px-4 py-3 text-right">
                                     <Button
@@ -243,7 +246,8 @@ onMounted(() => {
                                         <span class="text-xs-semibold text-ink-gray-7">Response Payload & Form Values</span>
                                         <span class="text-2xs text-ink-gray-5 font-mono">ID: {{ s.name }}</span>
                                     </div>
-                                    <pre class="bg-surface-base border border-outline-gray-1 rounded-6 p-3 text-2xs font-mono text-ink-gray-8 overflow-x-auto max-h-72 leading-relaxed">{{ formatPayload(s.response_json) }}</pre>
+                                    <MappingWarnings :warnings="s.mapping_warnings" class="mb-3" />
+                                    <pre class="bg-surface-base border border-outline-gray-1 rounded-6 p-3 text-2xs font-mono text-ink-gray-8 overflow-x-auto max-h-72 leading-relaxed">{{ formatPayload(s.payload) }}</pre>
                                 </td>
                             </tr>
                         </template>

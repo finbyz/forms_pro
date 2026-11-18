@@ -520,7 +520,7 @@ def get_submission_response(submission_id: str, doctype: str | None = None) -> d
     """
     Return one submission with its answers.
 
-    Answers live on FP Form Submission.payload — including fields that are not
+    Answers live on FP Form Submission.payload - including fields that are not
     mapped onto the target DocType (notes, ratings, repeating tables), which the
     old target-DocType lookup could never show.
 
@@ -549,6 +549,7 @@ def get_submission_response(submission_id: str, doctype: str | None = None) -> d
         "status": submission.status,
         "target_doctype": submission.target_doctype,
         "target_name": submission.target_name,
+        "mapping_warnings": submission.get("mapping_warnings") or "[]",
     }
 
 

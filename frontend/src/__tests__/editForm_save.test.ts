@@ -14,6 +14,7 @@ import { createPinia, setActivePinia } from "pinia";
 type Pending = { resolve: (doc: any) => void; reject: (err: any) => void };
 const pendingSaves: Pending[] = [];
 let lastResource: any = null;
+let publishError: unknown = null;
 
 vi.mock("vue-sonner", () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 
@@ -59,13 +60,20 @@ vi.mock("frappe-ui", async (importOriginal) => {
     lastResource = out;
     return out;
   }
-  function createResource() {
-    return { fetch: vi.fn(async () => undefined), submit: vi.fn(), data: null };
+  function createResource(options: any) {
+    return {
+      fetch: vi.fn(async () => {
+        if (options.url.endsWith(".publish_form") && publishError) throw publishError;
+      }),
+      submit: vi.fn(),
+      data: null,
+    };
   }
   return { ...actual, createDocumentResource, createResource };
 });
 
 import { useEditForm } from "@/stores/editForm";
+import { toast } from "vue-sonner";
 
 function serverCopy(doc: any, patch: (d: any) => void = () => {}) {
   const copy = JSON.parse(JSON.stringify(doc));
@@ -80,6 +88,8 @@ describe("saving in the form builder", () => {
 
   beforeEach(async () => {
     vi.useFakeTimers();
+    vi.clearAllMocks();
+    publishError = null;
     pendingSaves.length = 0;
     setActivePinia(createPinia());
     store = useEditForm();
@@ -164,5 +174,19 @@ describe("saving in the form builder", () => {
     // A failure is reported, not retried in a loop.
     await vi.advanceTimersByTimeAsync(5000);
     expect(pendingSaves.length).toBe(0);
+  });
+
+  it("shows the server's publishing validation and keeps the form unpublished", async () => {
+    const message = "Add the Email field from the DocType tab, then publish again.";
+    publishError = Object.assign(new Error("/api/method/forms_pro.api.v1.builder.publishing.publish_form ValidationError"), {
+      messages: [message],
+    });
+
+    await expect(store.publish()).rejects.toBe(publishError);
+
+    expect(toast.error).toHaveBeenCalledWith("Cannot publish form", { description: message });
+    expect(store.isPublished).toBe(false);
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(store.fields).toHaveLength(2);
   });
 });

@@ -95,7 +95,7 @@ def duplicate_form(form_name):
 @frappe.whitelist(methods=["POST"])
 @require_permission("Form", "write", param="form_name")
 def archive_form(form_name):
-    """Archive a form — soft-delete that hides from public routes.
+    """Archive a form - soft-delete that hides from public routes.
 
     Sets both ``status`` and ``is_published`` so the form is completely
     offline: the public load endpoint rejects it on ``is_published``, and the
@@ -139,6 +139,7 @@ _REVERTED_FORM_PROPS = (
     "success_description",
     "allow_incomplete",
     "login_required",
+    "stylesheet_url",
 )
 
 
@@ -198,9 +199,12 @@ def revert_to_version(form_name, version_name):
     form_doc.theme_overrides_json = version_doc.theme_json or "{}"
     form_doc.success_schema_json = version_doc.success_schema_json or "{}"
 
-    for prop in ("access_mode", "record_strategy", "success_mode"):
-        if runtime.get(prop):
+    for prop in ("access_mode", "record_strategy", "success_mode", "match_field"):
+        if prop in runtime:
             form_doc.set(prop, runtime[prop])
+    form_doc.stylesheet_url = schema.get("stylesheet_url") or ""
+    if "match_field" not in runtime:
+        form_doc.match_field = None
 
     # The snapshot is the whole field list, so the draft's rows are replaced
     # rather than merged: a field added since the version has to disappear.

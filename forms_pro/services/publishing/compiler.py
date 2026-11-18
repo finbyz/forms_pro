@@ -17,11 +17,17 @@ class FormCompiler:
         # Calculate schema hash
         theme_json = self.form_doc.theme_overrides_json or "{}"
         success_schema_json = self.form_doc.success_schema_json or "{}"
+        runtime_settings_json = json.dumps({
+            "access_mode": self.form_doc.access_mode,
+            "record_strategy": self.form_doc.record_strategy,
+            "match_field": self.form_doc.get("match_field"),
+            "success_mode": self.form_doc.success_mode,
+        })
 
         # The hash decides whether the builder offers "Update published form".
         # Theme and success-page edits change what visitors see, so they have to
-        # be part of it — otherwise a design change never looks publishable.
-        hash_payload = schema_json + mapping_json + theme_json + success_schema_json
+        # be part of it - otherwise a design change never looks publishable.
+        hash_payload = schema_json + mapping_json + theme_json + success_schema_json + runtime_settings_json
         schema_hash = hashlib.sha256(hash_payload.encode("utf-8")).hexdigest()
 
         return {
@@ -30,11 +36,7 @@ class FormCompiler:
             "schema_hash": schema_hash,
             "theme_json": theme_json,
             "success_schema_json": success_schema_json,
-            "runtime_settings_json": json.dumps({
-                "access_mode": self.form_doc.access_mode,
-                "record_strategy": self.form_doc.record_strategy,
-                "success_mode": self.form_doc.success_mode,
-            })
+            "runtime_settings_json": runtime_settings_json,
         }
         
     # Everything the public renderer needs. The snapshot is what visitors are
@@ -114,6 +116,7 @@ class FormCompiler:
             # redirect URL was never read at all.
             "success_mode": self.form_doc.success_mode,
             "success_redirect_url": self.form_doc.get("success_redirect_url"),
+            "stylesheet_url": self.form_doc.get("stylesheet_url") or "",
             "fields": fields,
         }
 
@@ -137,6 +140,13 @@ class FormCompiler:
         from forms_pro.services.publishing.restrictions import assert_target_allowed
 
         assert_target_allowed(self.form_doc.target_doctype)
+        from forms_pro.services.mapping.rules import matching_field, mapping_warnings
+
+        matching_field(
+            self.form_doc, self.form_doc.fields, self.form_doc.record_strategy or "Create New"
+        )
+        for warning in mapping_warnings(self.form_doc):
+            frappe.msgprint(warning["message"], alert=True, indicator="orange")
         compiled = self.compile()
         
         # Determine next version

@@ -311,6 +311,9 @@ class Form(Document):
             )
 
     def validate(self) -> None:
+        from forms_pro.services.form_settings import validate_stylesheet_url
+
+        self.stylesheet_url = validate_stylesheet_url(self.get("stylesheet_url"))
         self.validate_naming_pattern()
 
         # Access Mode is the control users actually see; login_required is what

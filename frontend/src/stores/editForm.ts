@@ -2,6 +2,7 @@ import { defineStore } from "pinia";
 import { canonicalHtml, sameHtml } from "@/utils/html_equivalence";
 import { sameDoc } from "@/utils/doc_equivalence";
 import { mergeSavedDoc } from "@/utils/saved_doc_merge";
+import { errorMessage } from "@/utils/errorMessage";
 import { ref, computed, watch, onUnmounted, nextTick } from "vue";
 import { createDocumentResource, createResource } from "frappe-ui";
 import {
@@ -67,7 +68,7 @@ export const useEditForm = defineStore("editForm", () => {
 
   const doctypeFields = ref<any>([]);
 
-  // True while a field is being dragged from anywhere — the canvas, the
+  // True while a field is being dragged from anywhere - the canvas, the
   // Add Fields palette or the DocType list. The drop zones are invisible
   // unless this is set, so every drag source has to flip it.
   const isDraggingField = ref(false);
@@ -173,10 +174,10 @@ export const useEditForm = defineStore("editForm", () => {
     autosaveTimer = setTimeout(async () => {
       if (!formResource.value) return;
       try {
-        // Autosave is background work — only failures are worth interrupting for.
+        // Autosave is background work - only failures are worth interrupting for.
         await save(undefined, true);
       } catch {
-        // silent fail — user can still manually save
+        // silent fail - user can still manually save
       }
     }, AUTOSAVE_DEBOUNCE_MS);
   }
@@ -379,7 +380,7 @@ export const useEditForm = defineStore("editForm", () => {
 
   /**
    * Form Field has reqd=1 on both label and fieldname, and autosave fires as
-   * soon as a field is added — so a field created with an empty label throws a
+   * soon as a field is added - so a field created with an empty label throws a
    * mandatory error before the user can type anything. Give it a unique
    * placeholder label up front.
    */
@@ -495,7 +496,9 @@ export const useEditForm = defineStore("editForm", () => {
         if (!silent) toast.success(successMessage ?? "Form Updated Successfully");
         return result;
       }
-      toast.error("Failed to Update Form", { description: error?.message });
+      toast.error("Failed to Update Form", {
+        description: errorMessage(error, "The draft could not be saved. Please try again."),
+      });
       throw error;
     }
   }
@@ -578,6 +581,7 @@ export const useEditForm = defineStore("editForm", () => {
     version_number: number | null;
     has_unpublished_changes: boolean;
     never_published: boolean;
+    mapping_warnings?: { fieldname: string; label: string; message: string }[];
   } | null>(null);
 
   const hasUnpublishedChanges = computed(
@@ -630,13 +634,18 @@ export const useEditForm = defineStore("editForm", () => {
       publishStateSeq++; // anything asked before the publish is now stale
       publishState.value = res.data ?? null;
       if (formResource.value?.doc) formResource.value.doc.is_published = 1;
+      for (const warning of res.data?.mapping_warnings ?? []) {
+        toast.warning("Unmapped form field", { description: warning.message });
+      }
       toast.success(
         res.data?.version_number > 1
-          ? `Published version ${res.data.version_number} — changes are now live`
+          ? `Published version ${res.data.version_number} - changes are now live`
           : "Form published successfully"
       );
     } catch (error: any) {
-      toast.error("Failed to publish form", { description: error?.message });
+      toast.error("Cannot publish form", {
+        description: errorMessage(error, "The form could not be published. Please try again."),
+      });
       throw error;
     }
   }
@@ -653,9 +662,11 @@ export const useEditForm = defineStore("editForm", () => {
       publishStateSeq++;
       publishState.value = res.data ?? null;
       if (formResource.value?.doc) formResource.value.doc.is_published = 0;
-      toast.info("Form unpublished — it is no longer accepting responses");
+      toast.info("Form unpublished - it is no longer accepting responses");
     } catch (error: any) {
-      toast.error("Failed to unpublish form", { description: error?.message });
+      toast.error("Failed to unpublish form", {
+        description: errorMessage(error, "The form could not be unpublished. Please try again."),
+      });
       throw error;
     }
   }
@@ -701,7 +712,7 @@ export const useEditForm = defineStore("editForm", () => {
 
   /**
    * Turn a DocType field (as returned by get_doctype_fields) into a form field
-   * bound to it. Does not place the field — callers decide where it lands.
+   * bound to it. Does not place the field - callers decide where it lands.
    */
   function buildFieldFromDoctype(field: any, idx: number): FormField {
     // The sidebar already maps fieldtype, but re-resolve here so a field added
@@ -826,7 +837,7 @@ export const useEditForm = defineStore("editForm", () => {
     await getDoctypeFields();
 
     // Changing DocType invalidates existing mappings, so don't pile new
-    // fields on top — let the user review what's there first.
+    // fields on top - let the user review what's there first.
     const seeded = hadMappings ? 0 : seedMandatoryFields();
     return { changed: true, seeded, hadMappings };
   }

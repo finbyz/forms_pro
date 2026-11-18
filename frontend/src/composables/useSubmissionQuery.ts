@@ -29,7 +29,7 @@ export const LIST_OPERATORS = ["in", "not in", "between"];
  * trap this replaces: it reads like a search of the whole form but answers
  * from the current page, so an operator concludes a submission does not exist.
  */
-export function useSubmissionQuery(formId: () => string, options: { pageLength?: number } = {}) {
+export function useSubmissionQuery(formId: () => string, options: { pageLength?: number; includePayload?: boolean } = {}) {
     const filters = ref<SubmissionFilter[]>([]);
     const search = ref("");
     const sortField = ref("submitted_at");
@@ -78,6 +78,7 @@ export function useSubmissionQuery(formId: () => string, options: { pageLength?:
         try {
             const page = await listResource.submit({
                 form_id: form,
+                include_payload: options.includePayload ?? false,
                 filters: JSON.stringify(serialise("column")),
                 answer_filters: JSON.stringify(serialise("answer")),
                 search: search.value.trim(),

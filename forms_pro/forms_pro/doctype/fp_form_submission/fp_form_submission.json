@@ -23,6 +23,7 @@
    "payload",
    "response_json",
    "validation_errors",
+   "mapping_warnings",
    "tracking_section",
    "source_url",
    "referrer",
@@ -143,6 +144,13 @@
     "fieldtype": "Code",
     "options": "JSON",
     "label": "Response JSON"
+   },
+   {
+    "fieldname": "mapping_warnings",
+    "fieldtype": "Code",
+    "options": "JSON",
+    "label": "Mapping Warnings",
+    "read_only": 1
    },
    {
     "fieldname": "validation_errors",

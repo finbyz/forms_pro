@@ -10,12 +10,24 @@ import PageHeader from "@/components/submission/PageHeader.vue";
 import SuccessSection from "@/components/submission/SuccessSection.vue";
 import BuiltByBadge from "@/components/submission/BuiltByBadge.vue";
 import { applyTheme } from "@/utils/formTheme";
+import { loadFormStylesheet } from "@/utils/formStylesheet";
 
 const route = useRoute();
 const submissionFormStore = useSubmissionForm();
 submissionFormStore.initialize(route.params.route as string);
 
-import { onMounted, onUnmounted, ref, watch } from "vue";
+import { computed, onMounted, onUnmounted, ref, watch } from "vue";
+
+const watermark = computed(() => submissionFormStore.formResource?.data?.watermark);
+const stylesheetFailed = ref(false);
+watch(
+    () => submissionFormStore.formResource?.data?.stylesheet_url,
+    (url, _previous, onCleanup) => {
+        stylesheetFailed.value = false;
+        onCleanup(loadFormStylesheet(url, () => { stylesheetFailed.value = true; }));
+    },
+    { immediate: true }
+);
 
 // The published theme, applied only when the form actually carries one.
 const themeRoot = ref<HTMLElement | null>(null);
@@ -84,10 +96,13 @@ watch(() => submissionFormStore.inSuccessState, (isSuccess) => {
 <template>
     <div
         ref="themeRoot"
-        class="p-8 bg-surface-gray-1 space-y-16"
+        class="fp-public-form p-8 bg-surface-gray-1 space-y-16"
         :class="{ 'min-h-svh': !isEmbedded }"
     >
         <PageHeader />
+        <p v-if="stylesheetFailed" role="status" class="form-container-simple text-sm text-ink-gray-5">
+            Some form styling could not be loaded. You can still submit your response.
+        </p>
 
         <!-- No such form: checked first, or a failed lookup reads as "still loading" -->
         <FormNotFoundState
@@ -129,6 +144,6 @@ watch(() => submissionFormStore.inSuccessState, (isSuccess) => {
             </div>
         </div>
 
-        <BuiltByBadge />
+        <BuiltByBadge v-if="watermark?.enabled" :label="watermark.label" :href="watermark.url" />
     </div>
 </template>

@@ -43,6 +43,7 @@ LISTABLE_FIELDS = (
     "error_code",
     "error_summary",
     "retry_count",
+    "mapping_warnings",
     "source_url",
     "referrer",
     "utm_source",
@@ -65,6 +66,7 @@ DEFAULT_FIELDS = (
     "target_doctype",
     "target_name",
     "error_summary",
+    "mapping_warnings",
     "utm_source",
     "utm_campaign",
 )
