@@ -34,7 +34,7 @@ const style = computed(() => {
     <Teleport to="body">
         <div
             v-if="indicator"
-            class="fixed z-[250] rounded-full bg-surface-blue-6 pointer-events-none"
+            class="fixed z-[250] rounded-full bg-blue-500 pointer-events-none"
             :style="style"
             aria-hidden="true"
         >

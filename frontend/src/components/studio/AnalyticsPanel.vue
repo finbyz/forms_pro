@@ -397,8 +397,8 @@ const totalReferrerCount = computed(() => {
                   class="w-full rounded-t-4 transition-all duration-200"
                   :class="
                     item.count > 0
-                      ? 'bg-surface-blue-6 group-hover:bg-surface-blue-7 shadow-2xs'
-                      : 'bg-surface-gray-3/60 group-hover:bg-surface-gray-4'
+                      ? 'bg-blue-500 group-hover:bg-blue-600 shadow-2xs'
+                      : 'bg-surface-gray-3 group-hover:bg-surface-gray-4'
                   "
                   :style="{
                     height: item.count > 0 ? `${(item.count / maxCount) * 100}%` : '4px',
