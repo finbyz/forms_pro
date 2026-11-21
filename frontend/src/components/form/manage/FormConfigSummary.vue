@@ -10,6 +10,14 @@ const router = useRouter();
 const formData = computed(() => manageFormStore.formData);
 const formId = computed(() => manageFormStore.currentFormId);
 
+// Same wording as the Settings tab: a Lead form's "Create New" matches by email.
+const recordStrategyLabel = computed(() => {
+    const strategy = formData.value?.record_strategy || "Create New";
+    return strategy === "Create New" && formData.value?.target_doctype === "Lead"
+        ? "Create or update Lead by email"
+        : strategy;
+});
+
 const deskDocTypeUrl = computed(() => {
     const dt = formData.value?.target_doctype;
     if (!dt) return "";
@@ -72,7 +80,7 @@ function goToSettings() {
                     Record Strategy
                 </span>
                 <span class="font-medium text-ink-gray-9">
-                    {{ formData?.record_strategy || "Create New" }}
+                    {{ recordStrategyLabel }}
                 </span>
             </div>
 
