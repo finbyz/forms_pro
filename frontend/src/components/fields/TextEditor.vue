@@ -138,8 +138,13 @@ function onChange(val: string) {
 
 <template>
     <div class="forms-pro-text-editor w-full">
+        <!--
+            frappe-ui's TextEditor reads its document from `content` only; it has
+            no `modelValue` prop. Passing the value as `model-value` left every
+            saved description, step description and success message blank.
+        -->
         <FrappeTextEditor
-            :model-value="editorContent"
+            :content="editorContent"
             :editable="isEditable"
             :placeholder="resolvedPlaceholder"
             :editor-class="resolvedEditorClass"
