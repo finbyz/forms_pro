@@ -5,6 +5,7 @@ import { useEditForm } from "@/stores/editForm";
 import { ensureFontLoaded, applyTheme } from "@/utils/formTheme";
 import FieldRenderer from "@/components/builder/FieldRenderer.vue";
 import { useGroupedRows } from "@/composables/useGroupedRows";
+import { groupFieldsIntoSteps } from "@/utils/form_steps";
 import type { FormField } from "@/types/formfield";
 import { toast } from "vue-sonner";
 import { PaintBucket, Ruler, Type } from "@lucide/vue";
@@ -15,14 +16,21 @@ const previewDevice = ref<"desktop" | "tablet" | "mobile">("desktop");
 
 /**
  * Preview shows the first step only, the same slice a visitor lands on.
- * Page Breaks are step boundaries, not fields, so they are never rendered.
+ * Steps are grouped the way the public form groups them: a leading Page Break
+ * only names the first step, so cutting at the first Page Break left a named
+ * first step with nothing to preview. Hidden fields are not shown to visitors.
  */
 const previewFields = computed<FormField[]>(() => {
   const all = (editFormStore.fields ?? []) as FormField[];
-  const firstBreak = all.findIndex((f) => f.fieldtype === "Page Break");
-  return (firstBreak === -1 ? all : all.slice(0, firstBreak)).filter(
-    (f) => f.fieldtype !== "Page Break"
-  );
+  const first = groupFieldsIntoSteps(all)[0]?.fields ?? [];
+  return first.filter((f) => !f.hidden);
+});
+
+/** The description is saved as rich text; show it as text, not as markup. */
+const previewDescription = computed(() => {
+  const html = String(editFormStore.formData?.description ?? "");
+  const text = new DOMParser().parseFromString(html, "text/html").body.textContent?.trim();
+  return text || "Write a description for your form";
 });
 
 const previewRows = useGroupedRows(previewFields);
@@ -371,7 +379,7 @@ function importTheme(file: File) {
         }"
       >
         <h1 class="text-3xl font-bold mb-2">{{ editFormStore.formData?.title || 'Untitled Form' }}</h1>
-        <p class="mb-6" :style="{ color: tokens.muted_text_color }">{{ editFormStore.formData?.description || 'Write a description for your form' }}</p>
+        <p class="mb-6" :style="{ color: tokens.muted_text_color }">{{ previewDescription }}</p>
 
         <!--
           The real field renderer, not a mock-up. The preview previously drew
