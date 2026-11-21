@@ -633,7 +633,10 @@ export const useEditForm = defineStore("editForm", () => {
       await res.fetch();
       publishStateSeq++; // anything asked before the publish is now stale
       publishState.value = res.data ?? null;
+      // The server has published it; mark the saved copy too, or the header
+      // compares the two, finds is_published differs and shows "Unsaved".
       if (formResource.value?.doc) formResource.value.doc.is_published = 1;
+      if (formResource.value?.originalDoc) formResource.value.originalDoc.is_published = 1;
       for (const warning of res.data?.mapping_warnings ?? []) {
         toast.warning("Unmapped form field", { description: warning.message });
       }
@@ -662,6 +665,7 @@ export const useEditForm = defineStore("editForm", () => {
       publishStateSeq++;
       publishState.value = res.data ?? null;
       if (formResource.value?.doc) formResource.value.doc.is_published = 0;
+      if (formResource.value?.originalDoc) formResource.value.originalDoc.is_published = 0;
       toast.info("Form unpublished - it is no longer accepting responses");
     } catch (error: any) {
       toast.error("Failed to unpublish form", {
