@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import json
 from contextlib import nullcontext
-from datetime import datetime
 from typing import Any
 
 import frappe
@@ -173,7 +172,8 @@ class SubmissionProcessor:
         submission.target_doctype = self.form_doc.target_doctype
         submission.status = "Processing" if self.status == "Draft" else "Success"
         submission.processing_status = "Pending"
-        submission.submitted_at = datetime.utcnow()
+        # Frappe stores naive datetimes in the site's time zone, like creation.
+        submission.submitted_at = frappe.utils.now_datetime()
         submission.payload = json.dumps(self.form_data)
         submission.source_url = self.metadata.get("source_url")
         submission.referrer = self.metadata.get("referrer")
