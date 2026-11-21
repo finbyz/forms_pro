@@ -164,7 +164,9 @@ const columns = computed(() => [
     },
     {
         label: "Status",
-        key: "submission_status",
+        // FP Form Submission's own status (Success, Processing, Failed). The
+        // rows come from the submissions listing, which has no submission_status.
+        key: "status",
         width: 1,
     },
     {
@@ -258,10 +260,10 @@ const dropdownItems = computed(() => [
                 {{ row.name }}
             </span>
             <Badge
-                v-else-if="column.key === 'submission_status'"
-                :label="parseMappingWarnings(row.mapping_warnings).length ? `${row.submission_status} · Mapping warning` : row.submission_status"
-                :theme="parseMappingWarnings(row.mapping_warnings).length ? 'orange' : 'gray'"
-                :variant="row.submission_status === 'Submitted' ? 'subtle' : 'outline'"
+                v-else-if="column.key === 'status'"
+                :label="parseMappingWarnings(row.mapping_warnings).length ? `${row.status} · Mapping warning` : row.status"
+                :theme="row.status === 'Failed' ? 'red' : parseMappingWarnings(row.mapping_warnings).length ? 'orange' : row.status === 'Success' ? 'green' : 'gray'"
+                :variant="row.status === 'Success' ? 'subtle' : 'outline'"
             />
             <span v-else-if="column.key === 'creation'" class="text-sm text-ink-gray-6">
                 {{ formatDateTime(row.creation) }}
