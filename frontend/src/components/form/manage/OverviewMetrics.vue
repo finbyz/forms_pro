@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { recordStrategyLabel } from "@/utils/recordStrategy";
 import { useManageForm } from "@/stores/form/manageForm";
 import { useRouter } from "vue-router";
 
@@ -119,7 +120,7 @@ function goToBuilder() {
                     {{ targetDocType || "-" }}
                 </div>
                 <div class="flex items-center justify-between mt-1 text-xs text-ink-gray-5">
-                    <span class="truncate max-w-[120px]">{{ formData?.record_strategy || "Create New" }}</span>
+                    <span class="truncate max-w-[120px]">{{ recordStrategyLabel(formData?.record_strategy, formData?.target_doctype) }}</span>
                     <a
                         v-if="deskDocTypeUrl"
                         :href="deskDocTypeUrl"

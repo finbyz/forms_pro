@@ -635,8 +635,14 @@ export const useEditForm = defineStore("editForm", () => {
       publishState.value = res.data ?? null;
       // The server has published it; mark the saved copy too, or the header
       // compares the two, finds is_published differs and shows "Unsaved".
-      if (formResource.value?.doc) formResource.value.doc.is_published = 1;
-      if (formResource.value?.originalDoc) formResource.value.originalDoc.is_published = 1;
+      if (formResource.value?.doc) {
+        formResource.value.doc.is_published = 1;
+        formResource.value.doc.status = "Published";
+      }
+      if (formResource.value?.originalDoc) {
+        formResource.value.originalDoc.is_published = 1;
+        formResource.value.originalDoc.status = "Published";
+      }
       for (const warning of res.data?.mapping_warnings ?? []) {
         toast.warning("Unmapped form field", { description: warning.message });
       }
@@ -655,6 +661,8 @@ export const useEditForm = defineStore("editForm", () => {
 
   async function unpublish() {
     if (!currentFormId.value) return;
+    cancelAutosave();
+    if (isUnsaved.value) await save(undefined, true);
     const res = createResource({
       url: "forms_pro.api.v1.builder.publishing.unpublish_form",
       method: "POST",
@@ -664,8 +672,14 @@ export const useEditForm = defineStore("editForm", () => {
       await res.fetch();
       publishStateSeq++;
       publishState.value = res.data ?? null;
-      if (formResource.value?.doc) formResource.value.doc.is_published = 0;
-      if (formResource.value?.originalDoc) formResource.value.originalDoc.is_published = 0;
+      if (formResource.value?.doc) {
+        formResource.value.doc.is_published = 0;
+        formResource.value.doc.status = "Draft";
+      }
+      if (formResource.value?.originalDoc) {
+        formResource.value.originalDoc.is_published = 0;
+        formResource.value.originalDoc.status = "Draft";
+      }
       toast.info("Form unpublished - it is no longer accepting responses");
     } catch (error: any) {
       toast.error("Failed to unpublish form", {

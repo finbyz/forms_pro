@@ -189,4 +189,21 @@ describe("saving in the form builder", () => {
     expect(toast.success).not.toHaveBeenCalled();
     expect(store.fields).toHaveLength(2);
   });
+  it("keeps published status through the next autosave", async () => {
+    await store.publish();
+    expect(lastResource.doc.status).toBe("Published");
+    expect(lastResource.originalDoc.status).toBe("Published");
+    expect(lastResource.doc.is_published).toBe(1);
+  });
+
+  it("keeps draft status after unpublishing", async () => {
+    lastResource.doc.status = "Published";
+    lastResource.doc.is_published = 1;
+    lastResource.originalDoc = JSON.parse(JSON.stringify(lastResource.doc));
+    await store.unpublish();
+    expect(lastResource.doc.status).toBe("Draft");
+    expect(lastResource.originalDoc.status).toBe("Draft");
+    expect(lastResource.doc.is_published).toBe(0);
+  });
+
 });

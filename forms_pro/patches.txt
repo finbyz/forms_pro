@@ -12,3 +12,5 @@ forms_pro.patches.v16_0.migrate_existing_mappings
 forms_pro.patches.v16_0.migrate_form_status
 forms_pro.patches.v16_0.normalize_source_type
 forms_pro.patches.v16_0.backfill_team_roles
+
+forms_pro.patches.v16_0.repair_utc_submission_timestamps

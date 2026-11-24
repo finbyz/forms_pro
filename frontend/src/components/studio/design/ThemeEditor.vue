@@ -22,14 +22,16 @@ const previewDevice = ref<"desktop" | "tablet" | "mobile">("desktop");
  */
 const previewFields = computed<FormField[]>(() => {
   const all = (editFormStore.fields ?? []) as FormField[];
-  const first = groupFieldsIntoSteps(all)[0]?.fields ?? [];
+  const first = groupFieldsIntoSteps(all, { dropEmptySteps: true })[0]?.fields ?? [];
   return first.filter((f) => !f.hidden);
 });
 
 /** The description is saved as rich text; show it as text, not as markup. */
 const previewDescription = computed(() => {
   const html = String(editFormStore.formData?.description ?? "");
-  const text = new DOMParser().parseFromString(html, "text/html").body.textContent?.trim();
+  const body = new DOMParser().parseFromString(html, "text/html").body;
+  body.querySelectorAll("p, div, br, li, h1, h2, h3").forEach((node) => node.append(" "));
+  const text = body.textContent?.replace(/\s+/g, " ").trim();
   return text || "Write a description for your form";
 });
 

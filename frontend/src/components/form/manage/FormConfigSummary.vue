@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { recordStrategyLabel } from "@/utils/recordStrategy";
 import { Button } from "frappe-ui";
 import { useManageForm } from "@/stores/form/manageForm";
 import { useRouter } from "vue-router";
@@ -9,14 +10,6 @@ const router = useRouter();
 
 const formData = computed(() => manageFormStore.formData);
 const formId = computed(() => manageFormStore.currentFormId);
-
-// Same wording as the Settings tab: a Lead form's "Create New" matches by email.
-const recordStrategyLabel = computed(() => {
-    const strategy = formData.value?.record_strategy || "Create New";
-    return strategy === "Create New" && formData.value?.target_doctype === "Lead"
-        ? "Create or update Lead by email"
-        : strategy;
-});
 
 const deskDocTypeUrl = computed(() => {
     const dt = formData.value?.target_doctype;
@@ -80,7 +73,7 @@ function goToSettings() {
                     Record Strategy
                 </span>
                 <span class="font-medium text-ink-gray-9">
-                    {{ recordStrategyLabel }}
+                    {{ recordStrategyLabel(formData?.record_strategy, formData?.target_doctype) }}
                 </span>
             </div>
 
