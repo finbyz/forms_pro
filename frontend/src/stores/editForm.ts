@@ -662,7 +662,15 @@ export const useEditForm = defineStore("editForm", () => {
   async function unpublish() {
     if (!currentFormId.value) return;
     cancelAutosave();
-    if (isUnsaved.value) await save(undefined, true);
+    if (isUnsaved.value) {
+      try {
+        await save(undefined, true);
+      } catch {
+        // save() has already told the user why. Taking a form offline must not
+        // wait for the editor's draft to be valid, so unpublish anyway; the
+        // local edits stay unsaved and keep the status set below.
+      }
+    }
     const res = createResource({
       url: "forms_pro.api.v1.builder.publishing.unpublish_form",
       method: "POST",
