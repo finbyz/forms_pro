@@ -18,6 +18,12 @@
                     This is also used as the DocType name, so it must be unique.
                 </p>
                 <p v-if="nameError" class="text-xs text-ink-red-4">{{ nameError }}</p>
+                <label class="text-sm font-medium mt-2">Folder</label>
+                <Combobox
+                    v-model="selectedFolder"
+                    :options="folderOptions"
+                    placeholder="No folder"
+                />
             </div>
         </template>
         <template #actions>
@@ -45,6 +51,12 @@
                     placeholder="Search or select DocType..."
                     :open-on-click="true"
                     :open-on-focus="true"
+                />
+                <label class="text-sm font-medium mt-2">Folder</label>
+                <Combobox
+                    v-model="selectedFolder"
+                    :options="folderOptions"
+                    placeholder="No folder"
                 />
             </div>
         </template>
@@ -130,6 +142,10 @@ const router = useRouter();
 const showSelectDoctypeDialog = ref(false);
 const selectedDoctype = ref<string | null>(null);
 const showNameDialog = ref(false);
+// Reka-ui's Combobox/Listbox items treat an empty-string value as "cleared" and
+// fail to register, so "No folder" needs a real sentinel, not "".
+const NO_FOLDER = "__no_folder__";
+const selectedFolder = ref<string>(NO_FOLDER);
 const newFormName = ref("");
 const nameError = ref("");
 const checkingName = ref(false);
@@ -146,6 +162,23 @@ const doctypesList = createResource({
 // Ensure doctypesList.data is always an array to prevent Combobox errors
 const doctypesOptions = computed(() => doctypesList.data || []);
 
+const foldersList = createResource({
+    url: "forms_pro.api.form.get_link_field_options",
+    params: { doctype: "FP Form Folder" },
+});
+
+// "No folder" is a synthetic option, not a real FP Form Folder record.
+// get_link_field_options returns [{value, label}], not plain names.
+const folderOptions = computed(() => [
+    { label: "No folder", value: NO_FOLDER },
+    ...(foldersList.data || []).map((row: { value: string; label: string }) => ({
+        label: row.label || row.value,
+        value: row.value,
+    })),
+]);
+
+const folderToSave = () => (selectedFolder.value === NO_FOLDER ? undefined : selectedFolder.value);
+
 const handleCreateDraftFormWithDoctype = async () => {
     if (!selectedDoctype.value || !user.currentTeam?.name) {
         toast.error("Error occurred while creating form. Check DocType Selected.");
@@ -153,7 +186,12 @@ const handleCreateDraftFormWithDoctype = async () => {
     }
     creatingWithDoctype.value = true;
     try {
-        const data = await createNewFormWithDoctype(selectedDoctype.value, user.currentTeam.name);
+        const data = await createNewFormWithDoctype(
+            selectedDoctype.value,
+            user.currentTeam.name,
+            undefined,
+            folderToSave()
+        );
         showSelectDoctypeDialog.value = false;
         const formDoc = data.form_document;
         selectedDoctype.value = null;
@@ -172,8 +210,12 @@ const handleCreateDraftFormWithDoctype = async () => {
 
 const handleOpenSelectDoctypeDialog = () => {
     selectedDoctype.value = null;
+    selectedFolder.value = NO_FOLDER;
     if (!doctypesList.data?.length) {
         doctypesList.fetch();
+    }
+    if (!foldersList.data?.length) {
+        foldersList.fetch();
     }
     showSelectDoctypeDialog.value = true;
 };
@@ -185,6 +227,10 @@ const handleCreateDraftForm = () => {
     }
     newFormName.value = "";
     nameError.value = "";
+    selectedFolder.value = NO_FOLDER;
+    if (!foldersList.data?.length) {
+        foldersList.fetch();
+    }
     showNameDialog.value = true;
 };
 
@@ -221,7 +267,7 @@ const confirmCreateForm = async () => {
 
     creating.value = true;
     try {
-        const data = await createNewForm(user.currentTeam.name, name);
+        const data = await createNewForm(user.currentTeam.name, name, folderToSave());
         showNameDialog.value = false;
         router.push({ name: "Edit Form", params: { id: data.form_document } });
     } catch (e: any) {
@@ -265,6 +311,13 @@ watch(
 watch(showSelectDoctypeDialog, (open) => {
     if (!open) {
         selectedDoctype.value = null;
+        selectedFolder.value = NO_FOLDER;
+    }
+});
+
+watch(showNameDialog, (open) => {
+    if (!open) {
+        selectedFolder.value = NO_FOLDER;
     }
 });
 </script>

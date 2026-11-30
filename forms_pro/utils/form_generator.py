@@ -9,7 +9,12 @@ FORMS_PRO_ROLE = "Forms Pro User"
 
 
 @frappe.whitelist(methods=["POST"])
-def create_form_with_doctype(team_id: str, doctype: str, form_name: str | None = None):
+def create_form_with_doctype(
+    doctype: str,
+    team_id: str | None = None,
+    form_name: str | None = None,
+    folder: str | None = None,
+):
     roles = frappe.get_roles(frappe.session.user)
     if FORMS_PRO_ROLE not in roles:
         frappe.throw(
@@ -17,9 +22,16 @@ def create_form_with_doctype(team_id: str, doctype: str, form_name: str | None =
             frappe.PermissionError,
         )
 
+    team_id = team_id or default_team_id()
+    if not team_id:
+        frappe.throw(_("No Forms Pro team is available for your user."))
+    folder = folder or None
+    if folder and not frappe.db.exists("FP Form Folder", folder):
+        frappe.throw(_("Folder {0} does not exist").format(folder))
+
     try:
         form_generator = FormGenerator(
-            team_id=team_id, target_doctype=doctype, form_name=form_name
+            team_id=team_id, target_doctype=doctype, form_name=form_name, folder=folder
         )
         form_generator.generate()
     except (frappe.DuplicateEntryError, frappe.ValidationError):
@@ -36,8 +48,17 @@ def create_form_with_doctype(team_id: str, doctype: str, form_name: str | None =
     }
 
 
+def default_team_id() -> str | None:
+    """The user's current Forms Pro team, so a create dialog need not ask for one."""
+    from forms_pro.utils.teams import get_user_teams
+
+    teams = get_user_teams(create_if_empty=True)
+    current = next((team for team in teams if team.get("is_current")), teams[0] if teams else None)
+    return current and current["name"]
+
+
 @frappe.whitelist(methods=["POST"])
-def create_form(team_id: str, form_name: str):
+def create_form(form_name: str, team_id: str | None = None, folder: str | None = None):
     roles = frappe.get_roles(frappe.session.user)
     if FORMS_PRO_ROLE not in roles:
         frappe.throw(
@@ -45,8 +66,15 @@ def create_form(team_id: str, form_name: str):
             frappe.PermissionError,
         )
 
+    team_id = team_id or default_team_id()
+    if not team_id:
+        frappe.throw(_("No Forms Pro team is available for your user."))
+    folder = folder or None
+    if folder and not frappe.db.exists("FP Form Folder", folder):
+        frappe.throw(_("Folder {0} does not exist").format(folder))
+
     try:
-        form_generator = FormGenerator(team_id=team_id, form_name=form_name)
+        form_generator = FormGenerator(team_id=team_id, form_name=form_name, folder=folder)
         form_generator.generate()
     except (frappe.DuplicateEntryError, frappe.ValidationError):
         raise
@@ -112,10 +140,12 @@ class FormGenerator:
         team_id: str,
         target_doctype: str | None = None,
         form_name: str | None = None,
+        folder: str | None = None,
     ) -> None:
         self.doctype = None
         self.team_id = team_id
         self.form_name = form_name
+        self.folder = folder
         if target_doctype:
             self.doctype = frappe.get_doc("DocType", target_doctype)
 
@@ -196,6 +226,8 @@ class FormGenerator:
         form_document.title = self.form_name or self.doctype.name
         form_document.status = "Draft"
         form_document.linked_team_id = self.team_id
+        if self.folder:
+            form_document.folder = self.folder
         form_document.document_type = "System"
         form_document.insert(ignore_permissions=True)
 

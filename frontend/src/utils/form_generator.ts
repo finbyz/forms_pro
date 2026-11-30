@@ -3,7 +3,8 @@ import { createResource } from "frappe-ui";
 export const createNewFormWithDoctype = async (
   linked_doctype: string,
   team_id: string,
-  form_name?: string
+  form_name?: string,
+  folder?: string
 ) => {
   const form = createResource({
     url: "forms_pro.utils.form_generator.create_form_with_doctype",
@@ -12,6 +13,7 @@ export const createNewFormWithDoctype = async (
         doctype: linked_doctype,
         team_id: team_id,
         form_name: form_name,
+        folder: folder,
       };
     },
   });
@@ -20,13 +22,18 @@ export const createNewFormWithDoctype = async (
   return form.data;
 };
 
-export const createNewForm = async (team_id: string, form_name: string) => {
+export const createNewForm = async (
+  team_id: string,
+  form_name: string,
+  folder?: string
+) => {
   const form = createResource({
     url: "forms_pro.utils.form_generator.create_form",
     makeParams() {
       return {
         team_id: team_id,
         form_name: form_name,
+        folder: folder,
       };
     },
   });
