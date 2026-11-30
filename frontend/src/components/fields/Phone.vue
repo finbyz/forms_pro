@@ -3,13 +3,17 @@ import { computed, ref, watch, onMounted, onUnmounted } from "vue";
 import { FormControl } from "frappe-ui";
 import { onClickOutside } from "@vueuse/core";
 import { validatePhoneWithServer } from "@/utils/phone_validation";
+import {
+    PHONE_DISALLOWED,
+    extractInternationalPrefix,
+    formatFullPhoneNumber,
+    getPhonePlaceholder,
+    parseStoredPhoneNumber,
+    sanitizePhoneValue,
+    type PhoneCountry,
+} from "@/utils/phone";
 
-export type Country = {
-    code: string; // ISO country code (e.g., "IN", "US")
-    dialCode: string; // Phone dial code (e.g., "+91", "+1")
-    name: string; // Country name (e.g., "India", "United States")
-    flag: string; // Flag emoji (e.g., "🇮🇳", "🇺🇸")
-};
+export type Country = PhoneCountry;
 
 const props = defineProps({
     field: {
@@ -23,6 +27,10 @@ const props = defineProps({
     variant: {
         type: String as () => "outline" | "subtle" | undefined,
         default: "outline" as const,
+    },
+    disabled: {
+        type: Boolean,
+        default: false,
     },
 });
 
@@ -93,7 +101,7 @@ const countryOptions = computed(() => {
     return availableCountries.value.map((country) => ({
         label: `${country.flag} ${country.dialCode} ${country.name}`,
         value: country.code,
-        country: country, // Store full country object for easy access
+        country: country,
     }));
 });
 
@@ -110,6 +118,11 @@ const phoneNumber = ref<string>("");
 const isCountryDropdownOpen = ref(false);
 const countryDropdownRef = ref<HTMLElement | null>(null);
 const countryButtonRef = ref<HTMLElement | null>(null);
+const dropdownStyle = ref<Record<string, string>>({});
+
+const isFieldDisabled = computed(() =>
+    Boolean(props.disabled || props.field?.disabled || props.field?.readonly)
+);
 
 // Close dropdown when clicking outside
 onClickOutside(
@@ -128,63 +141,43 @@ const selectedCountry = computed(() => {
     );
 });
 
-// Get full phone number with country code (for display - with space)
-const getFullPhoneNumber = (): string => {
-    if (!phoneNumber.value) return "";
-    return `${selectedCountry.value.dialCode} ${phoneNumber.value}`.trim();
-};
+const defaultPlaceholder = computed(() =>
+    getPhonePlaceholder(selectedCountry.value?.code, props.field?.placeholder)
+);
 
-// Sanitize phone number: convert space to dash and remove dashes from number part (for model storage)
-const sanitizePhoneNumber = (phoneNumber: string): string => {
-    if (!phoneNumber) return "";
-    // Match country code and number parts (handles both space and dash separators)
-    const match = phoneNumber.match(/^(\+\d+)[\s-]+(.+)$/);
-    if (match) {
-        const countryCode = match[1];
-        const numberPart = match[2].replace(/-/g, ""); // Remove all dashes from number part
-        // Return as "+91-1234567890" (dash between country code and number, no dashes in number)
-        return `${countryCode}-${numberPart}`;
-    }
-    // Fallback: if format doesn't match, return as-is (shouldn't happen in normal flow)
-    return phoneNumber;
+const prefixPaddingLeft = computed(() => {
+    const dialLength = selectedCountry.value?.dialCode?.length ?? 3;
+    if (dialLength >= 4) return "6.75rem";
+    if (dialLength <= 2) return "5.5rem";
+    return "6rem";
+});
+
+// Track last emitted modelValue so local edits (e.g. typing spaces in "79 123 45 67")
+// are not overwritten when the parent echoes back the trimmed/sanitized value.
+let lastEmittedValue = "";
+
+const getFullPhoneNumber = (): string => {
+    return formatFullPhoneNumber(selectedCountry.value?.dialCode ?? "", phoneNumber.value);
 };
 
 // Watch for changes and update model value
 const updatePhoneValue = () => {
     const fullNumber = getFullPhoneNumber();
-    // Sanitize: convert space to dash before emitting to model
-    const sanitizedNumber = sanitizePhoneNumber(fullNumber);
+    const sanitizedNumber = sanitizePhoneValue(fullNumber);
+    if (sanitizedNumber === lastEmittedValue) return;
+    lastEmittedValue = sanitizedNumber;
     emit("update:modelValue", sanitizedNumber);
     emit("change", sanitizedNumber);
 };
 
 // Parse phone number from modelValue
 const parsePhoneNumber = (value: string) => {
-    if (!value) {
-        phoneNumber.value = "";
-        return;
+    lastEmittedValue = value || "";
+    const parsed = parseStoredPhoneNumber(value, availableCountries.value);
+    if (parsed.countryCode) {
+        selectedCountryCode.value = parsed.countryCode;
     }
-
-    // Convert dash to space for display (model has "+91-1234567890", display as "+91 1234567890")
-    const displayValue = value.replace(/^(\+\d+)-/, "$1 ");
-
-    // If value starts with +, try to find matching country
-    if (displayValue.startsWith("+")) {
-        // Find country by matching dial code (longest match first)
-        const sortedCountries = [...availableCountries.value].sort(
-            (a, b) => b.dialCode.length - a.dialCode.length
-        );
-        const country = sortedCountries.find((c) => displayValue.startsWith(c.dialCode));
-
-        if (country) {
-            selectedCountryCode.value = country.code;
-            phoneNumber.value = displayValue.replace(country.dialCode, "").trim();
-        } else {
-            phoneNumber.value = displayValue;
-        }
-    } else {
-        phoneNumber.value = displayValue;
-    }
+    phoneNumber.value = parsed.nationalNumber;
 };
 
 // Initialize from modelValue if provided
@@ -198,72 +191,190 @@ onMounted(() => {
 watch(
     () => modelValue.value,
     (newValue) => {
-        if (newValue !== getFullPhoneNumber()) {
-            parsePhoneNumber(newValue || "");
+        const incoming = newValue || "";
+        const currentSanitized = sanitizePhoneValue(getFullPhoneNumber());
+        if (incoming === lastEmittedValue || incoming === currentSanitized) {
+            lastEmittedValue = incoming;
+            return;
         }
+        parsePhoneNumber(incoming);
     }
 );
 
-// Watch country code changes
-const handleCountryChange = (countryCode: string) => {
-    selectedCountryCode.value = countryCode;
-    updatePhoneValue();
-};
-
-// Only these characters can appear in a phone number.
-const PHONE_DISALLOWED = /[^0-9\s()+-]/g;
-
-/**
- * Block disallowed characters on the input element itself.
- *
- * Sanitising in the v-model handler is not enough: when the value is already
- * "1515" and the user types "k", the component emits "1515k", we strip it back
- * to "1515", and the ref does not change - so Vue never re-renders and the DOM
- * keeps the typed letter. Rewriting the element's own value avoids that.
- */
 const phoneFieldRef = ref<HTMLElement | null>(null);
 const phoneInputEl = ref<HTMLInputElement | null>(null);
-
-function sanitizeInputElement(el: HTMLInputElement) {
-    const clean = el.value.replace(PHONE_DISALLOWED, "");
-    if (clean === el.value) return;
-
-    // Keep the caret where the user expects after removing the character.
-    const caret = Math.max(0, (el.selectionStart ?? clean.length) - (el.value.length - clean.length));
-    el.value = clean;
-    el.setSelectionRange(caret, caret);
-}
-
-function onNativeInput(event: Event) {
-    const el = event.target as HTMLInputElement | null;
-    if (!el) return;
-    sanitizeInputElement(el);
-    phoneNumber.value = el.value;
-    updatePhoneValue();
-    if (phoneError.value) {
-        phoneError.value = "";
-    }
-}
-
 const phoneError = ref<string>("");
+let validationSeq = 0;
 
 async function validatePhone() {
+    const seq = ++validationSeq;
     if (!phoneNumber.value || !phoneNumber.value.trim()) {
         phoneError.value = "";
         return;
     }
-    const fullNumber = getFullPhoneNumber();
-    const sanitizedNumber = sanitizePhoneNumber(fullNumber);
-    const res = await validatePhoneWithServer(sanitizedNumber, props.field.label || props.field.fieldname);
+    const sanitizedNumber = sanitizePhoneValue(getFullPhoneNumber());
+    const res = await validatePhoneWithServer(
+        sanitizedNumber,
+        props.field.label || props.field.fieldname
+    );
+    if (seq !== validationSeq) return;
     if (!res.valid) {
-        phoneError.value = res.message || `${props.field.label || 'Phone number'} is not valid.`;
+        phoneError.value = res.message || `${props.field.label || "Phone number"} is not valid.`;
     } else {
         phoneError.value = "";
     }
 }
 
-function onNativeBlur() {
+// Watch country code changes
+const handleCountryChange = (countryCode: string) => {
+    const hadError = Boolean(phoneError.value);
+    selectedCountryCode.value = countryCode;
+    phoneError.value = "";
+    validationSeq++;
+    updatePhoneValue();
+    if (hadError && phoneNumber.value.trim()) {
+        validatePhone();
+    }
+};
+
+function applyInputNormalization(rawValue: string, el: HTMLInputElement | null = phoneInputEl.value) {
+    const raw = rawValue ?? "";
+    const origCaret = el ? (el.selectionStart ?? raw.length) : raw.length;
+    const extracted = extractInternationalPrefix(
+        raw,
+        availableCountries.value,
+        selectedCountryCode.value
+    );
+
+    if (extracted.countryCode !== selectedCountryCode.value) {
+        selectedCountryCode.value = extracted.countryCode;
+    }
+
+    if (el && el.value !== extracted.nationalNumber) {
+        el.value = extracted.nationalNumber;
+        try {
+            if (document.activeElement === el) {
+                const nextCaret = extracted.matched
+                    ? extracted.nationalNumber.length
+                    : raw.slice(0, origCaret).replace(PHONE_DISALLOWED, "").length;
+                el.setSelectionRange(nextCaret, nextCaret);
+            }
+        } catch {
+            // Some mobile browsers disallow setSelectionRange during autofill transitions.
+        }
+    }
+
+    phoneNumber.value = extracted.nationalNumber;
+    updatePhoneValue();
+    if (phoneError.value) {
+        phoneError.value = "";
+        validationSeq++;
+    }
+}
+
+function onNativeInput(event: Event) {
+    const el = event.target as HTMLInputElement | null;
+    if (!el) return;
+    applyInputNormalization(el.value, el);
+}
+
+function onNativeBlur(event: FocusEvent) {
+    const nextTarget = event.relatedTarget as Node | null;
+    if (nextTarget && phoneFieldRef.value?.contains(nextTarget)) {
+        return;
+    }
     validatePhone();
+}
+
+function updateDropdownPosition() {
+    const btn = countryButtonRef.value;
+    if (!btn || typeof window === "undefined") return;
+    const rect = btn.getBoundingClientRect();
+    const viewportWidth = window.visualViewport?.width ?? window.innerWidth;
+    const viewportHeight = window.visualViewport?.height ?? window.innerHeight;
+    const viewportTop = window.visualViewport?.offsetTop ?? 0;
+    const viewportLeft = window.visualViewport?.offsetLeft ?? 0;
+
+    const maxDropdownHeight = 240;
+    const margin = 12;
+    const width = Math.min(264, Math.max(200, viewportWidth - margin * 2));
+    const left = Math.min(
+        Math.max(margin, rect.left + viewportLeft),
+        Math.max(margin, viewportLeft + viewportWidth - width - margin)
+    );
+
+    const spaceBelow = viewportTop + viewportHeight - rect.bottom - 8;
+    const spaceAbove = rect.top - viewportTop - 8;
+    const openUpward = spaceBelow < 180 && spaceAbove > spaceBelow;
+    const availableHeight = Math.max(
+        120,
+        Math.min(maxDropdownHeight, openUpward ? spaceAbove : spaceBelow)
+    );
+
+    dropdownStyle.value = {
+        position: "fixed",
+        left: `${Math.round(left)}px`,
+        width: `${Math.round(width)}px`,
+        maxHeight: `${Math.round(availableHeight)}px`,
+        ...(openUpward
+            ? { bottom: `${Math.round(window.innerHeight - rect.top + 4)}px` }
+            : { top: `${Math.round(rect.bottom + 4)}px` }),
+    };
+}
+
+function handleWindowScroll(event: Event) {
+    if (
+        countryDropdownRef.value &&
+        event.target instanceof Node &&
+        countryDropdownRef.value.contains(event.target)
+    ) {
+        return;
+    }
+    updateDropdownPosition();
+}
+
+function handleDropdownKeydown(event: KeyboardEvent) {
+    if (event.key === "Escape" && isCountryDropdownOpen.value) {
+        isCountryDropdownOpen.value = false;
+        countryButtonRef.value?.focus();
+    }
+}
+
+function attachDropdownListeners() {
+    if (typeof window === "undefined") return;
+    window.addEventListener("resize", updateDropdownPosition);
+    window.addEventListener("scroll", handleWindowScroll, true);
+    window.addEventListener("keydown", handleDropdownKeydown);
+    window.visualViewport?.addEventListener("resize", updateDropdownPosition);
+    window.visualViewport?.addEventListener("scroll", updateDropdownPosition);
+}
+
+function detachDropdownListeners() {
+    if (typeof window === "undefined") return;
+    window.removeEventListener("resize", updateDropdownPosition);
+    window.removeEventListener("scroll", handleWindowScroll, true);
+    window.removeEventListener("keydown", handleDropdownKeydown);
+    window.visualViewport?.removeEventListener("resize", updateDropdownPosition);
+    window.visualViewport?.removeEventListener("scroll", updateDropdownPosition);
+}
+
+watch(isCountryDropdownOpen, (open) => {
+    if (open) {
+        updateDropdownPosition();
+        attachDropdownListeners();
+    } else {
+        detachDropdownListeners();
+    }
+});
+
+function toggleCountryDropdown() {
+    if (isFieldDisabled.value) return;
+    if (!isCountryDropdownOpen.value) {
+        updateDropdownPosition();
+        isCountryDropdownOpen.value = true;
+    } else {
+        isCountryDropdownOpen.value = false;
+    }
 }
 
 onMounted(() => {
@@ -274,34 +385,38 @@ onMounted(() => {
     el.addEventListener("input", onNativeInput);
     el.addEventListener("blur", onNativeBlur);
     el.setAttribute("inputmode", "tel");
+    el.setAttribute("autocomplete", "tel");
 });
 
 onUnmounted(() => {
     phoneInputEl.value?.removeEventListener("input", onNativeInput);
     phoneInputEl.value?.removeEventListener("blur", onNativeBlur);
+    detachDropdownListeners();
 });
 
 const handlePhoneNumberChange = (value: string) => {
-    phoneNumber.value = (value ?? "").replace(PHONE_DISALLOWED, "");
-    updatePhoneValue();
-    if (phoneError.value) {
-        phoneError.value = "";
-    }
+    applyInputNormalization(value ?? "", phoneInputEl.value);
 };
 </script>
 
 <template>
-    <div ref="phoneFieldRef" class="flex flex-col gap-2">
+    <div
+        ref="phoneFieldRef"
+        class="flex flex-col gap-2"
+        :style="{ '--phone-prefix-padding': prefixPaddingLeft }"
+    >
         <div class="relative">
             <FormControl
                 :model-value="phoneNumber"
                 @update:model-value="handlePhoneNumberChange"
                 type="tel"
-                :placeholder="field.placeholder || 'Example: 081234 56789'"
+                inputmode="tel"
+                autocomplete="tel"
+                :placeholder="defaultPlaceholder"
                 :variant="variant as 'outline' | 'subtle' | undefined"
                 :description="field.description"
-                :disabled="field.disabled"
-                :readonly="field.readonly"
+                :disabled="Boolean(disabled || field.disabled)"
+                :readonly="Boolean(field.readonly)"
                 class="phone-input-with-prefix"
             >
                 <template #prefix>
@@ -309,8 +424,12 @@ const handlePhoneNumberChange = (value: string) => {
                         <button
                             ref="countryButtonRef"
                             type="button"
-                            @click.stop="isCountryDropdownOpen = !isCountryDropdownOpen"
-                            class="flex items-center gap-1 px-2 h-full hover:bg-gray-100 focus:outline-none focus:bg-gray-100 whitespace-nowrap border-r border-gray-300 pr-2 mr-2 min-w-[85px]"
+                            :disabled="isFieldDisabled"
+                            :aria-expanded="isCountryDropdownOpen"
+                            aria-haspopup="listbox"
+                            :aria-label="`Country code ${selectedCountry?.name || ''} ${selectedCountry?.dialCode || ''}`"
+                            @click.stop="toggleCountryDropdown"
+                            class="flex items-center gap-1 px-1.5 h-full hover:bg-gray-100 focus:outline-none focus:bg-gray-100 whitespace-nowrap border-r border-gray-300 pr-1.5 mr-1.5 min-w-[78px] touch-manipulation disabled:opacity-60 disabled:cursor-not-allowed"
                         >
                             <span class="text-base leading-none flex-shrink-0">{{
                                 selectedCountry?.flag
@@ -319,53 +438,58 @@ const handlePhoneNumberChange = (value: string) => {
                                 class="text-sm font-medium text-gray-700 leading-none flex-shrink-0"
                                 >{{ selectedCountry?.dialCode }}</span
                             >
-                            <div class="flex flex-col ml-auto flex-shrink-0">
-                                <lucide-chevron-up class="w-3 h-3 text-gray-500" aria-hidden="true" />
-                                <lucide-chevron-down class="w-3 h-3 text-gray-500" aria-hidden="true" />
+                            <div class="flex flex-col ml-auto flex-shrink-0 -my-0.5">
+                                <lucide-chevron-up class="w-2.5 h-2.5 text-gray-500" aria-hidden="true" />
+                                <lucide-chevron-down class="w-2.5 h-2.5 text-gray-500" aria-hidden="true" />
                             </div>
                         </button>
-
-                        <!-- Dropdown Menu -->
-                        <div
-                            v-if="isCountryDropdownOpen"
-                            ref="countryDropdownRef"
-                            class="absolute top-full left-0 mt-1 w-64 max-h-60 overflow-y-auto bg-white border border-gray-300 rounded-md shadow-lg z-50"
-                            @click.stop
-                        >
-                            <div class="p-1">
-                                <div
-                                    v-for="option in countryOptions"
-                                    :key="option.value"
-                                    @click="
-                                        handleCountryChange(option.value);
-                                        isCountryDropdownOpen = false;
-                                    "
-                                    class="flex items-center gap-2 px-3 py-2 cursor-pointer hover:bg-gray-100 rounded"
-                                    :class="{
-                                        'bg-blue-50': selectedCountryCode === option.value,
-                                    }"
-                                >
-                                    <span class="text-lg">{{ option.country.flag }}</span>
-                                    <span class="text-sm font-medium text-gray-700">{{
-                                        option.country.dialCode
-                                    }}</span>
-                                    <span class="text-sm text-gray-600 ml-auto">{{
-                                        option.country.name
-                                    }}</span>
-                                </div>
-                            </div>
-                        </div>
                     </div>
                 </template>
             </FormControl>
         </div>
+        <Teleport v-if="isCountryDropdownOpen" to="body">
+            <div
+                ref="countryDropdownRef"
+                role="listbox"
+                aria-label="Country code"
+                :style="dropdownStyle"
+                class="overflow-y-auto bg-white border border-gray-300 rounded-md shadow-lg z-[250] overscroll-contain"
+                @click.stop
+            >
+                <div class="p-1">
+                    <button
+                        v-for="option in countryOptions"
+                        :key="option.value"
+                        type="button"
+                        role="option"
+                        :aria-selected="selectedCountryCode === option.value"
+                        @click="
+                            handleCountryChange(option.value);
+                            isCountryDropdownOpen = false;
+                        "
+                        class="w-full flex items-center gap-2 px-3 py-2 min-h-[40px] text-left cursor-pointer hover:bg-gray-100 active:bg-gray-100 rounded touch-manipulation"
+                        :class="{
+                            'bg-blue-50': selectedCountryCode === option.value,
+                        }"
+                    >
+                        <span class="text-lg shrink-0">{{ option.country.flag }}</span>
+                        <span class="text-sm font-medium text-gray-700 shrink-0">{{
+                            option.country.dialCode
+                        }}</span>
+                        <span class="text-sm text-gray-600 ml-auto truncate">{{
+                            option.country.name
+                        }}</span>
+                    </button>
+                </div>
+            </div>
+        </Teleport>
         <p v-if="phoneError" class="text-xs text-red-600 mt-0.5 font-medium">{{ phoneError }}</p>
     </div>
 </template>
 
 <style scoped>
-/* Adjust input padding to account for wider prefix */
+/* Adjust input padding to account for prefix width */
 :deep(.phone-input-with-prefix input) {
-    padding-left: 6.5rem !important; /* Account for prefix width (~85px + padding) */
+    padding-left: var(--phone-prefix-padding, 6rem) !important;
 }
 </style>

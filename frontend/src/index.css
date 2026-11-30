@@ -259,6 +259,12 @@
     box-shadow: var(--shadow-xl);
 }
 
+@media (max-width: 639px) {
+    .form-container-simple {
+        padding: 1.25rem;
+    }
+}
+
 /* Improved focus ring visibility (Rule 9.1, 9.10) */
 .focus-visible\:focus-ring:focus-visible {
     outline: 2px solid var(--primary);

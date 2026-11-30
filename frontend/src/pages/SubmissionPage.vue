@@ -96,7 +96,7 @@ watch(() => submissionFormStore.inSuccessState, (isSuccess) => {
 <template>
     <div
         ref="themeRoot"
-        class="fp-public-form p-8 bg-surface-gray-1 space-y-16"
+        class="fp-public-form p-4 sm:p-8 bg-surface-gray-1 space-y-8 sm:space-y-16"
         :class="{ 'min-h-svh': !isEmbedded }"
     >
         <PageHeader />
@@ -124,7 +124,7 @@ watch(() => submissionFormStore.inSuccessState, (isSuccess) => {
             class="form-container-simple"
         />
         <div v-else>
-            <div class="px-8 my-6">
+            <div class="px-4 sm:px-8 my-6">
                 <StepIndicator
                     v-if="
                         submissionFormStore.isMultiStep && submissionFormStore.inFormFillingState
