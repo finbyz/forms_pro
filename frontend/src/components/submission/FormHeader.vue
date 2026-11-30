@@ -45,8 +45,8 @@ function hasContent(html?: string | null): boolean {
             <div
                 class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-surface-gray-2 text-[11px] font-semibold text-ink-gray-5 tabular-nums shrink-0"
             >
-                {{ store.currentStepFields.length }}
-                field{{ store.currentStepFields.length !== 1 ? "s" : "" }}
+                {{ store.currentStepVisibleFields.length }}
+                field{{ store.currentStepVisibleFields.length !== 1 ? "s" : "" }}
             </div>
         </div>
         <TextEditor

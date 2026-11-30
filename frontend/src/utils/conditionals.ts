@@ -419,13 +419,15 @@ export function shouldFieldBeRequired(
 }
 
 /**
- * Get all fields that should be visible based on current form values
+ * Get all fields in `fields` that should be visible based on current form values,
+ * evaluating rules against `allFields` so cross-step rules still resolve.
  */
 export function getVisibleFields(
   fields: FormField[],
-  formValues: Record<string, any>
+  formValues: Record<string, any> = {},
+  allFields: FormField[] = fields
 ): FormField[] {
   return fields.filter((field) =>
-    shouldFieldBeVisible(field, formValues, fields)
+    shouldFieldBeVisible(field, formValues, allFields)
   );
 }

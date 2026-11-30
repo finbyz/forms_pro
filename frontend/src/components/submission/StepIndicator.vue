@@ -1,14 +1,30 @@
 <script setup lang="ts">
+import { computed } from "vue";
 import type { FormStep } from "@/composables/useFormSteps";
+import type { FormField } from "@/types/formfield";
+import { getVisibleFields } from "@/utils/conditionals";
 
-defineProps<{
+const props = defineProps<{
     steps: FormStep[];
     currentIndex: number;
+    values?: Record<string, any>;
+    allFields?: FormField[];
 }>();
 
 const emit = defineEmits<{
     "go-to": [index: number];
 }>();
+
+const allFormFields = computed<FormField[]>(
+    () => props.allFields ?? props.steps.flatMap((step) => step.fields)
+);
+
+const visibleCounts = computed<number[]>(() =>
+    props.steps.map(
+        (step) =>
+            getVisibleFields(step.fields, props.values ?? {}, allFormFields.value).length
+    )
+);
 </script>
 
 <template>
@@ -61,8 +77,8 @@ const emit = defineEmits<{
                             class="text-[10.5px] tabular-nums text-ink-gray-4"
                             :style="{ opacity: idx === currentIndex ? 0.9 : 0.55 }"
                         >
-                            {{ step.fields.length }}
-                            field{{ step.fields.length !== 1 ? "s" : "" }}
+                            {{ visibleCounts[idx] }}
+                            field{{ visibleCounts[idx] !== 1 ? "s" : "" }}
                         </span>
                     </div>
                 </div>

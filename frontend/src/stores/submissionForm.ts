@@ -78,6 +78,7 @@ export const useSubmissionForm = defineStore("submissionForm", () => {
     steps,
     currentStepIndex,
     currentStepFields,
+    currentStepVisibleFields,
     isMultiStep,
     isFirstStep,
     isLastStep,
@@ -86,17 +87,21 @@ export const useSubmissionForm = defineStore("submissionForm", () => {
     nextStep,
     prevStep,
     goToStep,
-  } = useFormSteps(allFormFields, {
-    /**
-     * A step the author left empty is not a page a visitor should sit on --
-     * they would see a heading, no fields and a Next button. The builder still
-     * shows it, so it can be filled or deleted; only the live form skips it.
-     *
-     * The last step is always kept even when empty, because `isLastStep` is
-     * what makes the Submit button appear.
-     */
-    dropEmptySteps: true,
-  });
+  } = useFormSteps(
+    allFormFields,
+    {
+      /**
+       * A step the author left empty is not a page a visitor should sit on --
+       * they would see a heading, no fields and a Next button. The builder still
+       * shows it, so it can be filled or deleted; only the live form skips it.
+       *
+       * The last step is always kept even when empty, because `isLastStep` is
+       * what makes the Submit button appear.
+       */
+      dropEmptySteps: true,
+    },
+    fields
+  );
 
   async function handleNextStep() {
     validateValues(currentStepFields.value);
@@ -547,8 +552,10 @@ export const useSubmissionForm = defineStore("submissionForm", () => {
     saveAsDraft,
     isSubmitting,
     steps,
+    allFormFields,
     currentStepIndex,
     currentStepFields,
+    currentStepVisibleFields,
     isMultiStep,
     isFirstStep,
     isLastStep,

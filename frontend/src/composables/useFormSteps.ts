@@ -1,12 +1,14 @@
 import { computed, ref, type Ref, type ComputedRef } from "vue";
 import type { FormField } from "@/types/formfield";
+import { getVisibleFields } from "@/utils/conditionals";
 import { groupFieldsIntoSteps, type FormStep, type GroupFieldsOptions } from "@/utils/form_steps";
 
 export type { FormStep, GroupFieldsOptions };
 
 export function useFormSteps(
   allFields: Ref<FormField[]> | ComputedRef<FormField[]>,
-  options?: GroupFieldsOptions
+  options?: GroupFieldsOptions,
+  formValues?: Ref<Record<string, any>> | ComputedRef<Record<string, any>>
 ) {
   const currentStepIndex = ref(0);
 
@@ -28,6 +30,14 @@ export function useFormSteps(
 
   const currentStepFields = computed<FormField[]>(
     () => currentStep.value?.fields ?? []
+  );
+
+  const currentStepVisibleFields = computed<FormField[]>(() =>
+    getVisibleFields(
+      currentStepFields.value,
+      formValues?.value ?? {},
+      allFields.value
+    )
   );
 
   const isFirstStep = computed(() => currentStepIndex.value === 0);
@@ -65,6 +75,7 @@ export function useFormSteps(
     currentStepIndex,
     currentStep,
     currentStepFields,
+    currentStepVisibleFields,
     isMultiStep,
     isFirstStep,
     isLastStep,

@@ -31,12 +31,14 @@ const previewWidth = computed(() => (isLandscape.value ? "auto" : mode.value.wid
 const previewMaxWidth = computed(() => (isLandscape.value ? mode.value.width : "100%"));
 
 const allFields = computed<FormField[]>(() => editFormStore.fields);
+const previewValues = ref<Record<string, any>>({});
 
 const {
   steps,
   currentStepIndex,
   currentStep,
   currentStepFields,
+  currentStepVisibleFields,
   isMultiStep,
   isFirstStep,
   isLastStep,
@@ -45,11 +47,10 @@ const {
   nextStep,
   prevStep,
   goToStep,
-} = useFormSteps(allFields);
+} = useFormSteps(allFields, undefined, previewValues);
 
 const groupedRows = useGroupedRows(currentStepFields);
 
-const previewValues = ref<Record<string, any>>({});
 const previewErrors = ref<string[]>([]);
 const formCompleted = ref(false);
 
@@ -335,6 +336,8 @@ const successBlocks = computed<SuccessBlock[]>(() => {
                       <StepIndicator
                         :steps="steps"
                         :currentIndex="currentStepIndex"
+                        :values="previewValues"
+                        :allFields="allFields"
                         @go-to="handleGoToStep"
                       />
                     </div>
@@ -355,7 +358,7 @@ const successBlocks = computed<SuccessBlock[]>(() => {
                       <div
                         class="flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-gray-2 text-[11px] font-semibold text-ink-gray-5 tabular-nums shrink-0"
                       >
-                        {{ currentStepFields.length }} field{{ currentStepFields.length !== 1 ? "s" : "" }}
+                        {{ currentStepVisibleFields.length }} field{{ currentStepVisibleFields.length !== 1 ? "s" : "" }}
                       </div>
                     </div>
 

@@ -131,6 +131,8 @@ watch(() => submissionFormStore.inSuccessState, (isSuccess) => {
                     "
                     :steps="submissionFormStore.steps"
                     :currentIndex="submissionFormStore.currentStepIndex"
+                    :values="submissionFormStore.fields"
+                    :allFields="submissionFormStore.allFormFields"
                     class="mb-4"
                     @go-to="submissionFormStore.goToStep"
                 />
