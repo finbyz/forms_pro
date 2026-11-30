@@ -5,19 +5,29 @@ import { useManageForm } from "@/stores/form/manageForm";
 import { useClipboard } from "@vueuse/core";
 import { toast } from "vue-sonner";
 
+const props = defineProps<{
+    formRoute?: string | null;
+    published?: boolean;
+}>();
+
 const manageFormStore = useManageForm();
 const { copy: copyUrl, copied: copiedUrl } = useClipboard({ copiedDuring: 2000 });
 const { copy: copyEmbed, copied: copiedEmbed } = useClipboard({ copiedDuring: 2000 });
 
-const formData = computed(() => manageFormStore.formData);
-const isPublished = computed(() => manageFormStore.isPublished);
+const hasExplicitProps = computed(() => props.formRoute !== undefined);
+const formRoute = computed(() =>
+    hasExplicitProps.value ? (props.formRoute ?? "") : (manageFormStore.formData?.route ?? "")
+);
+const isPublished = computed(() =>
+    hasExplicitProps.value ? Boolean(props.published) : manageFormStore.isPublished
+);
 
 const embedHeight = ref("650");
 const embedWidth = ref("100%");
 const embedBorder = ref(true);
 
 const fullPublicUrl = computed(() => {
-    const route = formData.value?.route;
+    const route = formRoute.value;
     if (!route) return "";
     return `${window.location.origin}/forms/p/${route}`;
 });
@@ -36,7 +46,7 @@ const fullPublicUrl = computed(() => {
  * DOM event. Leaving Height blank lets the form grow to fit its content.
  */
 const embedCode = computed(() => {
-    const route = formData.value?.route;
+    const route = formRoute.value;
     if (!route) return "<!-- Form URL not available -->";
 
     const origin = window.location.origin;
@@ -55,7 +65,7 @@ const embedCode = computed(() => {
         `  data-base="${origin}"`,
         `  data-width="${withUnit(width)}"`,
         height ? `  data-height="${withUnit(height)}"` : "  <!-- height omitted: grows to fit -->",
-        `><\/script>`,
+        `></` + `script>`,
     ].join("\n");
 });
 

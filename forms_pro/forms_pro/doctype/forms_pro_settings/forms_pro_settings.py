@@ -4,7 +4,15 @@ from frappe.model.document import Document
 
 class FormsProSettings(Document):
     def validate(self):
-        from forms_pro.services.form_settings import validate_stylesheet_url, validate_web_url
+        from forms_pro.services.form_settings import (
+            parse_embed_origins,
+            validate_stylesheet_url,
+            validate_web_url,
+        )
+
+        self.allowed_embed_origins = "\n".join(
+            parse_embed_origins(self.get("allowed_embed_origins"))
+        )
 
         hosts = [
             h.strip().lower()

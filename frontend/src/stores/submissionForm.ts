@@ -12,6 +12,7 @@ import {
 } from "@/utils/conditionals";
 import { useFormSteps } from "@/composables/useFormSteps";
 import { validatePhoneWithServer } from "@/utils/phone_validation";
+import { extractTrackingMetadata, type TrackingMetadata } from "@/utils/tracking";
 
 export type UserSubmission = {
   name: string;
@@ -67,6 +68,7 @@ export const useSubmissionForm = defineStore("submissionForm", () => {
   /** Id of the submission just created, for the embed's analytics event. */
   const lastSubmissionId = ref<string | null>(null);
   const inFormFillingState = ref<boolean>(true);
+  const trackingMetadata = ref<TrackingMetadata>({});
 
   const fields = ref<Record<string, any>>({});
 
@@ -183,6 +185,14 @@ export const useSubmissionForm = defineStore("submissionForm", () => {
   async function initialize(route: string) {
     currentFormRoute.value = route;
     loadFailed.value = false;
+    if (typeof window !== "undefined") {
+      trackingMetadata.value = extractTrackingMetadata({
+        search: window.location.search,
+        href: window.location.href,
+        referrer: typeof document !== "undefined" ? document.referrer : "",
+        isEmbedded: window !== window.parent,
+      });
+    }
     formResource.value = createResource({
       url: "forms_pro.api.form.get_form_by_route",
       params: {
@@ -308,6 +318,7 @@ export const useSubmissionForm = defineStore("submissionForm", () => {
           // The published version this page was rendered from, so the answers
           // are checked against the fields the visitor actually saw.
           form_version: formResource.value.data.active_version ?? null,
+          metadata: trackingMetadata.value,
         };
       },
       onSuccess(data: any) {
@@ -546,6 +557,7 @@ export const useSubmissionForm = defineStore("submissionForm", () => {
     loadFailed,
     lastSubmissionId,
     inFormFillingState,
+    trackingMetadata,
     formIsPublished,
     initialize,
     submitForm,

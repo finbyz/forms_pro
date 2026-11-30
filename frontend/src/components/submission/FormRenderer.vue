@@ -104,7 +104,7 @@ function colKey(col: FormField[], cIdx: number) {
             <div v-else />
 
             <slot name="actions">
-                <div class="grid grid-flow-col gap-2 w-3/5">
+                <div class="flex flex-wrap items-center justify-end gap-2">
                     <Button v-if="store.isMultiStep && !store.isFirstStep" @click="store.prevStep">
                         Back
                     </Button>

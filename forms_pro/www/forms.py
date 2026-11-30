@@ -26,6 +26,8 @@ def get_context(context):
     if hasattr(frappe.local, "response_headers"):
         path = (getattr(frappe.local, "request", None) and frappe.local.request.path) or ""
         if path.startswith("/forms/p/"):
-            frappe.local.response_headers.set("Content-Security-Policy", "frame-ancestors *")
+            from forms_pro.services.form_settings import frame_ancestors_policy
+
+            frappe.local.response_headers.set("Content-Security-Policy", frame_ancestors_policy())
             frappe.local.response_headers.set("X-Frame-Options", "ALLOWALL")
 

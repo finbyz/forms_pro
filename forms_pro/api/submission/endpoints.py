@@ -353,6 +353,59 @@ def _allows_partial_submissions(form) -> bool:
     return bool(form.allow_incomplete)
 
 
+_TRACKING_URL_MAX_LEN = 2048
+_TRACKING_PARAM_MAX_LEN = 140
+_TRACKING_PARAM_KEYS = (
+    "utm_source",
+    "utm_medium",
+    "utm_campaign",
+    "utm_term",
+    "utm_content",
+    "gclid",
+)
+
+
+def _safe_tracking_url(value: Any) -> str | None:
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    parsed = urlparse(text)
+    if parsed.scheme.lower() not in ("http", "https") or not parsed.netloc:
+        return None
+    return text[:_TRACKING_URL_MAX_LEN]
+
+
+def _sanitize_metadata(raw: dict[str, Any] | str | None) -> dict[str, str]:
+    if isinstance(raw, str):
+        try:
+            raw = frappe.parse_json(raw)
+        except Exception:
+            return {}
+    if not isinstance(raw, dict):
+        return {}
+
+    cleaned: dict[str, str] = {}
+    source_url = _safe_tracking_url(raw.get("source_url") or raw.get("page_url"))
+    if source_url:
+        cleaned["source_url"] = source_url
+
+    referrer = _safe_tracking_url(raw.get("referrer"))
+    if referrer:
+        cleaned["referrer"] = referrer
+
+    for key in _TRACKING_PARAM_KEYS:
+        val = raw.get(key)
+        if val is None:
+            continue
+        text = str(val).strip()
+        if text:
+            cleaned[key] = text[:_TRACKING_PARAM_MAX_LEN]
+
+    return cleaned
+
+
 @frappe.whitelist(allow_guest=True, methods=["POST"])  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
 def submit_form_response(
     form_id: str,
@@ -360,6 +413,7 @@ def submit_form_response(
     submission_status: str = SubmissionStatus.SUBMITTED.value,
     captcha_token: str | None = None,
     form_version: str | None = None,
+    metadata: dict[str, Any] | str | None = None,
 ) -> str:
     """
     Submit a form response
@@ -438,6 +492,7 @@ def submit_form_response(
         processor = SubmissionProcessor(
             form_id=form_id,
             form_data=form_data_dict,
+            metadata=_sanitize_metadata(metadata),
             status=status.value,
             version=version,
             fields=fields,

@@ -165,12 +165,12 @@
    },
    {
     "fieldname": "source_url",
-    "fieldtype": "Data",
+    "fieldtype": "Small Text",
     "label": "Source URL"
    },
    {
     "fieldname": "referrer",
-    "fieldtype": "Data",
+    "fieldtype": "Small Text",
     "label": "Referrer"
    },
    {

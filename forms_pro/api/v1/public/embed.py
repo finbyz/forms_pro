@@ -25,8 +25,27 @@ EMBED_JS = """(function() {
   // No height, or "auto", means the frame grows to fit the whole form.
   var fitToContent = !height || height === 'auto';
 
+  var base = (me.getAttribute('data-base') || window.location.origin || '').replace(/\/+$/, '');
+  var params = new URLSearchParams();
+  params.set('embed', '1');
+  if (window.location && window.location.href) {
+    params.set('page_url', window.location.href);
+  }
+  if (document.referrer) {
+    params.set('referrer', document.referrer);
+  }
+  if (window.location && window.location.search) {
+    new URLSearchParams(window.location.search).forEach(function(value, key) {
+      var lower = key.toLowerCase();
+      if (lower.indexOf('utm_') === 0 || lower === 'gclid') {
+        params.set(lower, value);
+      }
+    });
+  }
+
+  var encodedRoute = route.split('/').map(encodeURIComponent).join('/');
   var iframe = document.createElement('iframe');
-  iframe.src = me.getAttribute('data-base') + '/forms/p/' + route + '?embed=1';
+  iframe.src = base + '/forms/p/' + encodedRoute + '?' + params.toString();
   iframe.style.width = width;
   iframe.style.border = 'none';
 

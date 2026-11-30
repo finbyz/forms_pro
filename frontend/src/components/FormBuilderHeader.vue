@@ -15,7 +15,7 @@ const props = defineProps<{ activeTab: string }>();
 const emit = defineEmits<{ (e: "update:activeTab", value: string): void }>();
 
 const SUBMISSION_ROUTE_NAME = "Form Submission Page";
-const TABS = ["Build", "Design", "Settings", "Versions", "Analytics"] as const;
+const TABS = ["Build", "Design", "Settings", "Share & Embed", "Versions", "Analytics"] as const;
 
 const tabIndex = computed({
     get: () => {
@@ -276,7 +276,7 @@ const moreDropdownOptions = computed(() => [
                     :key="t"
                     type="button"
                     @click="tabIndex = idx"
-                    class="px-3.5 py-1.5 text-xs font-medium rounded-lg transition-all duration-150"
+                    class="px-3.5 py-1.5 text-xs font-medium rounded-lg transition-all duration-150 whitespace-nowrap"
                     :class="
                         tabIndex === idx
                             ? 'bg-surface-white text-ink-gray-9 shadow-xs font-semibold border border-outline-gray-2/40'

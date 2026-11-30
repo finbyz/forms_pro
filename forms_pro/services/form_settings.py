@@ -1,8 +1,14 @@
+import re
 from urllib.parse import urlsplit
 
 import frappe
 from frappe import _
 from frappe.utils import cint
+
+_EMBED_HOST_RE = re.compile(
+    r"^(?:\*\.)?[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$"
+)
+_LOCAL_EMBED_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 
 def validate_web_url(value, label):
@@ -81,3 +87,81 @@ def public_stylesheet_url(form_url=None):
         if url:
             return url
     return ""
+
+
+def _parse_single_embed_origin(raw: str) -> str:
+    entry = raw.strip().rstrip("/")
+    if not entry:
+        return ""
+    if any(ch.isspace() or ch in ";," for ch in entry):
+        frappe.throw(_("Allowed Embed Origins must contain one origin per line without spaces or semicolons."))
+
+    # Accept bare host/domain entries (e.g. "megasol.ch") as HTTPS origins.
+    candidate = entry if "://" in entry else f"https://{entry}"
+    try:
+        parsed = urlsplit(candidate)
+        port = parsed.port
+    except ValueError:
+        frappe.throw(_("Invalid embed origin: {0}").format(entry))
+
+    scheme = parsed.scheme.lower()
+    hostname = (parsed.hostname or "").lower()
+    is_local = hostname in _LOCAL_EMBED_HOSTS
+    if scheme != "https" and not (scheme == "http" and is_local):
+        frappe.throw(_("Allowed Embed Origins must use https:// (got {0}).").format(entry))
+
+    if (
+        not hostname
+        or hostname.startswith("*.") and "." not in hostname[2:]
+        or (not is_local and "." not in hostname)
+        or (hostname != "::1" and not _EMBED_HOST_RE.fullmatch(hostname))
+        or parsed.username
+        or parsed.password
+        or parsed.path
+        or parsed.query
+        or parsed.fragment
+    ):
+        frappe.throw(_("Invalid embed origin: {0}").format(entry))
+
+    host_part = f"[{hostname}]" if ":" in hostname else hostname
+    expected_netloc = f"{host_part}{f':{port}' if port else ''}"
+    if parsed.netloc.lower() != expected_netloc:
+        frappe.throw(_("Invalid embed origin: {0}").format(entry))
+    return f"{scheme}://{expected_netloc}"
+
+
+def parse_embed_origins(value: str | None) -> list[str]:
+    """Validate and deduplicate Allowed Embed Origins from Forms Pro Settings."""
+    origins: list[str] = []
+    for raw_line in (value or "").replace(",", "\n").splitlines():
+        origin = _parse_single_embed_origin(raw_line)
+        if origin and origin not in origins:
+            origins.append(origin)
+    return origins
+
+
+def allowed_embed_origins() -> list[str]:
+    """Configured iframe embedding origins, ignoring malformed entries on read."""
+    try:
+        raw = frappe.get_cached_doc("Forms Pro Settings").get("allowed_embed_origins") or ""
+    except Exception:
+        return []
+
+    origins: list[str] = []
+    for raw_line in raw.replace(",", "\n").splitlines():
+        try:
+            origin = _parse_single_embed_origin(raw_line)
+        except frappe.ValidationError:
+            frappe.clear_last_message()
+            continue
+        if origin and origin not in origins:
+            origins.append(origin)
+    return origins
+
+
+def frame_ancestors_policy() -> str:
+    """Content-Security-Policy frame-ancestors directive for public forms."""
+    origins = allowed_embed_origins()
+    if not origins:
+        return "frame-ancestors *"
+    return "frame-ancestors 'self' " + " ".join(origins)

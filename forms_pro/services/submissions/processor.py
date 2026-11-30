@@ -175,16 +175,23 @@ class SubmissionProcessor:
         # Frappe stores naive datetimes in the site's time zone, like creation.
         submission.submitted_at = frappe.utils.now_datetime()
         submission.payload = json.dumps(self.form_data)
-        submission.source_url = self.metadata.get("source_url")
-        submission.referrer = self.metadata.get("referrer")
-        submission.utm_source = self.metadata.get("utm_source")
-        submission.utm_medium = self.metadata.get("utm_medium")
-        submission.utm_campaign = self.metadata.get("utm_campaign")
-        submission.utm_term = self.metadata.get("utm_term")
-        submission.utm_content = self.metadata.get("utm_content")
-        submission.gclid = self.metadata.get("gclid")
+        submission.source_url = self._bounded_meta("source_url", 2048)
+        submission.referrer = self._bounded_meta("referrer", 2048)
+        submission.utm_source = self._bounded_meta("utm_source", 140)
+        submission.utm_medium = self._bounded_meta("utm_medium", 140)
+        submission.utm_campaign = self._bounded_meta("utm_campaign", 140)
+        submission.utm_term = self._bounded_meta("utm_term", 140)
+        submission.utm_content = self._bounded_meta("utm_content", 140)
+        submission.gclid = self._bounded_meta("gclid", 140)
         submission.insert(ignore_permissions=True, ignore_mandatory=True)
         return submission
+
+    def _bounded_meta(self, key: str, max_len: int) -> str | None:
+        value = self.metadata.get(key)
+        if value is None:
+            return None
+        text = str(value).strip()
+        return text[:max_len] if text else None
 
     def _is_protected(self, existing: Any) -> bool:
         """A closed record is left as it is; the visitor's answers stay on the submission."""

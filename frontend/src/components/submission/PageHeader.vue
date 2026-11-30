@@ -20,7 +20,7 @@ function redirectToLogin() {
 }
 </script>
 <template>
-    <div class="max-w-screen-md mx-auto flex justify-between items-center">
+    <div class="max-w-2xl mx-auto flex justify-between items-center">
         <img :src="brandLogo.data" alt="Brand Logo" class="w-10 h-10" />
         <div>
             <Popover v-if="session.user">
