@@ -4,7 +4,7 @@ from unittest.mock import patch
 import frappe
 from frappe.tests.utils import FrappeTestCase
 
-from forms_pro.api.form.endpoints import get_form_by_route
+from forms_pro.api.form.endpoints import get_doctype_fields, get_form_by_route
 from forms_pro.api.settings.endpoints import save_watermark_settings
 from forms_pro.api.submission.endpoints import get_submission_response, submit_form_response
 from forms_pro.api.v1.builder.data import revert_to_version
@@ -74,6 +74,41 @@ class TestMarioFeedbackIntegration(FrappeTestCase):
         self.assertEqual(submission.target_name, lead.name)
         self.assertEqual(submission.operation, "Update")
         self.assertEqual(frappe.db.get_value("Lead", lead.name, "company_name"), "Keep this organisation")
+
+    def test_contact_interests_append_once_on_repeat_submission(self):
+        fieldname = "custom_system_type_interest"
+        if not frappe.get_meta("Contact").has_field(fieldname):
+            self.skipTest("The Megasol Contact interest field is not installed")
+
+        form = FormFactory.create(target_doctype="Contact", record_strategy="Update Existing", match_field="email_id")
+        for field in (
+            {"fieldname": "email", "fieldtype": "Email", "target_field": "email_id", "label": "Email"},
+            {"fieldname": "interest", "fieldtype": "Multiselect", "target_field": fieldname, "label": "Interest"},
+        ):
+            form.append("fields", {**field, "source_type": "Target Field", "mapping_type": "Direct", "reqd": 1})
+        interests = [f"Forms Pro test {frappe.generate_hash(length=10)}" for _ in range(2)]
+        for value in interests:
+            frappe.get_doc({"doctype": "System Type Interest", "system_type_interest": value}).insert()
+        fields = {field["fieldname"]: field for field in get_doctype_fields("Contact")}
+        self.assertIn(interests[1], fields[fieldname]["form_options"].splitlines())
+        form.fields[-1].options = "\n".join(interests)
+        form.save(ignore_permissions=True)
+        FormCompiler(form.name).publish()
+        contact = frappe.get_doc({
+            "doctype": "Contact", "first_name": "Interest test",
+            "email_ids": [{"email_id": self.email, "is_primary": 1}],
+            fieldname: [{"system_type_interest": interests[0]}],
+        }).insert(ignore_permissions=True)
+
+        with patch.object(frappe.db, "commit"):
+            for _ in range(2):
+                submission = submit_form_response(form.name, [
+                    {"fieldname": "email", "value": self.email},
+                    {"fieldname": "interest", "value": [interests[1]]},
+                ])
+                self.assertEqual(frappe.db.get_value("FP Form Submission", submission, "target_name"), contact.name)
+        contact.reload()
+        self.assertEqual([row.system_type_interest for row in contact.get(fieldname)], interests)
 
     def test_published_stylesheet_and_record_strategy_ignore_unpublished_changes(self):
         self.form.stylesheet_url = "https://example.com/published.css"

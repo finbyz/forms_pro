@@ -11,10 +11,48 @@ def effective_target(field, meta):
     target = field.get("target_field") or field.fieldname
     if meta.has_field(target) and (field.get("mapping_type") or "Direct") in ("Direct", "Constant"):
         definition = meta.get_field(target)
-        if definition.fieldtype in ("Table", "Table MultiSelect") and field.fieldtype != "Table":
+        if definition.fieldtype == "Table" and field.fieldtype != "Table":
+            return None
+        if definition.fieldtype == "Table MultiSelect" and not (
+            field.fieldtype == "Table" or (field.fieldtype == "Multiselect" and field.get("target_field"))
+        ):
             return None
         return target
     return None
+
+
+
+def multiselect_link(definition):
+    child = frappe.get_meta(definition.options)
+    return next((df for df in child.fields if df.fieldtype == "Link" and df.options), None)
+
+
+def multiselect_rows(definition, field, value):
+    """Turn allowed form choices into child rows for a Table MultiSelect."""
+    link = multiselect_link(definition)
+    if not link:
+        frappe.throw(_("Configure a Link field for {0}.").format(definition.label))
+    values = value if isinstance(value, list) else [value]
+    offered = {option.strip() for option in (field.options or "").splitlines() if option.strip()}
+    selected = {}
+    for item in values:
+        if field.fieldtype == "Table" and isinstance(item, dict):
+            item = item.get(link.fieldname)
+        if not isinstance(item, str) or not item.strip():
+            if item in (None, ""):
+                continue
+            frappe.throw(_("Choose a valid option for {0}.").format(field.label))
+        item = item.strip()
+        if field.fieldtype == "Multiselect" and item not in offered:
+            frappe.throw(_("Choose an offered option for {0}.").format(field.label))
+        selected[item] = None
+    if not selected:
+        return []
+
+    available = set(frappe.get_all(link.options, filters={"name": ["in", list(selected)]}, pluck="name"))
+    if selected.keys() - available:
+        frappe.throw(_("An option for {0} no longer exists.").format(field.label))
+    return [{link.fieldname: item} for item in selected]
 
 
 def mapping_warnings(form, fields=None, payload=None, strategy=None):

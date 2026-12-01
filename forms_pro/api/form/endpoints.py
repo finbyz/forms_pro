@@ -748,16 +748,45 @@ def get_doctype_fields(doctype: str = "") -> list:
         )
 
     doc = frappe.get_doc("DocType", doctype)
+    fields = doc.fields
+    if frappe.session.user != "Guest" and not doc.istable and frappe.has_permission(doctype, "read"):
+        meta = frappe.get_meta(doctype)
+        standard = {field.fieldname for field in doc.fields}
+        readable = set(meta.get_permitted_fieldnames())
+        readable_levels = set(meta.get_permlevel_access(permission_type="read"))
+        fields = [
+            field for field in meta.fields
+            if field.fieldname in standard or (
+                not field.hidden and (
+                    field.fieldname in readable
+                    or (field.fieldtype == "Table MultiSelect" and (field.permlevel or 0) in readable_levels)
+                )
+            )
+        ]
     fields = [
         field
-        for field in doc.fields
-        # A nested table has no renderer, and a hidden column is not the
-        # visitor's to fill in.
+        for field in fields
+        # A nested table has no renderer, and a hidden column is not the visitor's to fill in.
         if field.fieldtype not in UNSUPPORTED_FRAPPE_FIELDTYPES
         and field.fieldname not in FORMS_PRO_SYSTEM_FIELDNAMES
         and not (doc.istable and (field.fieldtype == "Table" or field.hidden))
     ]
-    return fields
+    if frappe.session.user == "Guest":
+        return fields
+
+    from forms_pro.services.mapping.rules import multiselect_link
+
+    result = []
+    for field in fields:
+        definition = field.as_dict()
+        if field.fieldtype == "Table MultiSelect" and field.options:
+            link = multiselect_link(field)
+            choices = frappe.get_list(link.options, pluck="name", order_by="name asc", limit_page_length=100) if (
+                link and frappe.has_permission(link.options, "read")
+            ) else []
+            definition["form_options"] = "\n".join(choices)
+        result.append(definition)
+    return result
 
 
 @frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method

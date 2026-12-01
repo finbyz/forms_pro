@@ -14,7 +14,7 @@ from frappe import _
 
 from forms_pro.services.authoring.target_fields import build_links
 from forms_pro.services.mapping.adapters import get_adapter
-from forms_pro.services.mapping.rules import effective_target, mapping_warnings, matching_field
+from forms_pro.services.mapping.rules import effective_target, mapping_warnings, matching_field, multiselect_rows
 from forms_pro.utils.form_generator import (
     LINKED_FORM_FIELDOPTIONS,
     SUBMISSION_STATUS_FIELDOPTIONS,
@@ -211,7 +211,8 @@ class SubmissionProcessor:
         """
         What a public submission may write to a record that already exists.
 
-        Only empty fields are filled. Values the form's builder fixed (Constant,
+        Only empty scalar fields are filled. Multi-value choices can be added.
+        Values the form's builder fixed (Constant,
         hidden, read-only) are skipped, since the record's owner may have set
         them differently on purpose, and anyone who knows an email address could
         otherwise rewrite that record.
@@ -220,7 +221,7 @@ class SubmissionProcessor:
         for key, value in mapped.items():
             if key == match_field or key in self.fixed_targets:
                 continue
-            if existing.get(key) in (None, "", [], ()):
+            if key in getattr(self, "multiselect_targets", ()) or existing.get(key) in (None, "", [], ()):
                 values[key] = value
         return values
 
@@ -296,6 +297,7 @@ class SubmissionProcessor:
         target_meta = frappe.get_meta(self.form_doc.target_doctype)
         mapped: dict[str, Any] = {}
         self.fixed_targets = set()
+        self.multiselect_targets = set()
 
         for field in self.fields:
             # A field added from the palette carries no `target_field`; the
@@ -326,6 +328,11 @@ class SubmissionProcessor:
                         val = self.form_data.get(field.field_key)
                     if val is not None:
                         mapped[target] = val
+            definition = target_meta.get_field(target)
+            if target in mapped and definition.fieldtype == "Table MultiSelect":
+                mapped[target] = multiselect_rows(definition, field, mapped[target])
+                if field.fieldtype == "Multiselect":
+                    self.multiselect_targets.add(target)
         self.warnings = mapping_warnings(
             self.form_doc, self.fields, self.form_data, strategy=self.record_strategy
         )

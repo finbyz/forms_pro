@@ -297,6 +297,7 @@ export const useEditForm = defineStore("editForm", () => {
           return data.map((field: any) => {
             return {
               ...field,
+              source_fieldtype: field.fieldtype,
               fieldtype: mapDoctypeFieldForForm(field.fieldtype, field.options),
             };
           });
@@ -746,7 +747,7 @@ export const useEditForm = defineStore("editForm", () => {
     // Never fall back to the raw Frappe fieldtype -- it is not one of ours and
     // the renderer cannot draw it. Anything unmapped becomes a text box.
     const resolved =
-      (mapDoctypeFieldForForm(field.fieldtype, field.options) as Fieldtype) ??
+      (mapDoctypeFieldForForm(field.source_fieldtype ?? field.fieldtype, field.options) as Fieldtype) ??
       Fieldtype.DATA;
 
     /**
@@ -770,7 +771,7 @@ export const useEditForm = defineStore("editForm", () => {
       fieldtype: resolved,
       label: field.label,
       fieldname: field.fieldname,
-      options: isSemanticMarker ? "" : field.options,
+      options: isSemanticMarker ? "" : field.form_options ?? field.options,
       default: field.default,
       description: field.description,
       // A field imported from the target DocType inherits its mandatoriness.

@@ -99,6 +99,8 @@ class TargetAdapter:
                 df = self.target_meta.get_field(fieldname)
                 if df.fieldtype == "Table" and isinstance(value, list):
                     self._set_child_rows(doc, fieldname, value, df.options)
+                elif df.fieldtype == "Table MultiSelect" and isinstance(value, list):
+                    self._append_multiselect(doc, df, value)
                 elif df.fieldtype == "JSON":
                     doc.set(fieldname, _as_json_column(value))
                 elif df.fieldtype in ("Text Editor", "HTML Editor"):
@@ -176,6 +178,20 @@ class TargetAdapter:
                 "Table", "HTML", "Button", "Image",
             )
         }
+
+    def _append_multiselect(self, parent: Document, definition, rows: list[dict[str, Any]]) -> None:
+        from forms_pro.services.mapping.rules import multiselect_link
+
+        link = multiselect_link(definition)
+        if not link:
+            return
+        fieldname = definition.fieldname
+        existing = {row.get(link.fieldname) for row in parent.get(fieldname) or []}
+        for row in rows:
+            value = row.get(link.fieldname)
+            if value and value not in existing:
+                parent.append(fieldname, {link.fieldname: value})
+                existing.add(value)
 
     def _set_child_rows(self, parent: Document, fieldname: str, rows: list[dict[str, Any]], child_doctype: str) -> None:
         parent.set(fieldname, [])
