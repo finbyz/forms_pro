@@ -44,7 +44,7 @@ export function toBoolean(val: any): boolean {
  */
 export function isBooleanFieldType(fieldType?: string): boolean {
   if (!fieldType) return false;
-  if (["Check", "Checkbox", "Switch"].includes(fieldType)) return true;
+  if (["Check", "Checkbox", "Switch", "Consent"].includes(fieldType)) return true;
   const typeDef = getFieldTypeDef(fieldType as Fieldtype);
   return Boolean(typeDef?.isBoolean);
 }

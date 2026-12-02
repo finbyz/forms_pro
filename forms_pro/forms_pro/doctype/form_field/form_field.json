@@ -23,6 +23,7 @@
   "options",
   "default",
   "conditional_logic",
+  "field_settings",
   "mapping_section",
   "field_key",
   "source_type",
@@ -49,7 +50,7 @@
    "fieldtype": "Select",
    "in_list_view": 1,
    "label": "Fieldtype",
-   "options": "Attach\nData\nNumber\nEmail\nDate\nDate Time\nDate Range\nTime Picker\nPassword\nSelect\nSwitch\nTextarea\nText Editor\nLink\nCheckbox\nRating\nPhone\nTable\nMultiselect\nHeading 1\nHeading 2\nHeading 3\nPage Break\nLanguage\nURL\nCurrency",
+   "options": "Attach\nData\nNumber\nEmail\nDate\nDate Time\nDate Range\nTime Picker\nPassword\nSelect\nSwitch\nTextarea\nText Editor\nLink\nCheckbox\nRating\nPhone\nTable\nMultiselect\nHeading 1\nHeading 2\nHeading 3\nPage Break\nLanguage\nURL\nCurrency\nParagraph\nRadio\nConsent\nSubscriptions",
    "reqd": 1
   },
   {
@@ -101,6 +102,13 @@
    "fieldname": "conditional_logic",
    "fieldtype": "Code",
    "label": "Conditional Logic"
+  },
+  {
+   "description": "Per-field options as JSON: help text style, upload limits, consent link, answer-to-value map, update rule and translations.",
+   "fieldname": "field_settings",
+   "fieldtype": "Code",
+   "label": "Field Settings",
+   "options": "JSON"
   },
   {
    "default": "0",
@@ -174,7 +182,7 @@
  "index_web_pages_for_search": 1,
  "istable": 1,
  "links": [],
- "modified": "2026-09-28 15:00:00.000000",
+ "modified": "2026-12-02 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Forms Pro",
  "name": "Form Field",

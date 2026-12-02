@@ -41,8 +41,10 @@ const CATEGORIES: { label: string; fieldNames: Fieldtype[] }[] = [
         label: "Choice",
         fieldNames: [
             Fieldtype.SELECT,
+            Fieldtype.RADIO,
             Fieldtype.MULTISELECT,
             Fieldtype.CHECKBOX,
+            Fieldtype.CONSENT,
             Fieldtype.SWITCH,
             Fieldtype.RATING,
             Fieldtype.LANGUAGE,
@@ -60,8 +62,10 @@ const CATEGORIES: { label: string; fieldNames: Fieldtype[] }[] = [
     { label: "Upload", fieldNames: [Fieldtype.ATTACH] },
     {
         label: "Layout",
-        fieldNames: [Fieldtype.HEADING_1, Fieldtype.HEADING_2, Fieldtype.HEADING_3],
+        fieldNames: [Fieldtype.HEADING_1, Fieldtype.HEADING_2, Fieldtype.HEADING_3, Fieldtype.PARAGRAPH],
     },
+    // FB-28: one checkbox per mailing type, stored in the Compliance Center.
+    { label: "Subscriptions (opt-in)", fieldNames: [Fieldtype.SUBSCRIPTIONS] },
     {
         label: "Advanced",
         fieldNames: [Fieldtype.LINK, Fieldtype.PASSWORD, Fieldtype.TABLE],

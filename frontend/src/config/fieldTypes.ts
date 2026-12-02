@@ -52,6 +52,9 @@ import {
   Link as LinkIcon,
   List,
   ListChecks,
+  CircleDot,
+  ShieldCheck,
+  MailCheck,
   Paperclip,
   Phone as PhoneIcon,
   Pilcrow,
@@ -64,6 +67,10 @@ import {
 } from "@lucide/vue";
 import Attachment from "@/components/fields/Attachment.vue";
 import Heading from "@/components/fields/Heading.vue";
+import Paragraph from "@/components/fields/Paragraph.vue";
+import Radio from "@/components/fields/Radio.vue";
+import Consent from "@/components/fields/Consent.vue";
+import Subscriptions from "@/components/fields/Subscriptions.vue";
 import PageBreak from "@/components/fields/PageBreak.vue";
 import Multiselect from "@/components/fields/multiselect/Multiselect.vue";
 import MultiselectBuilderExtras from "@/components/fields/multiselect/MultiselectBuilderExtras.vue";
@@ -96,7 +103,9 @@ export type FieldLayout =
   | "description-first"
   | "custom"
   | "heading"
-  | "page-break";
+  | "page-break"
+  | "paragraph"
+  | "consent";
 
 export type FieldTypeDefinition = {
   /** Canonical name - must match a Fieldtype enum value */
@@ -130,10 +139,8 @@ export const FIELD_TYPE_DEFINITIONS: FieldTypeDefinition[] = [
     name: Fieldtype.ATTACH,
     component: Attachment,
     icon: Paperclip,
-    props: {
-      variant: "outline",
-      filetypes: ["image/*", ".jpg", ".gif", ".pdf"],
-    },
+    // Allowed types, size and count come from the field's settings (FB-17).
+    props: {},
     layout: "custom",
     frappeFieldtype: "Attach",
     isBoolean: false,
@@ -414,6 +421,50 @@ export const FIELD_TYPE_DEFINITIONS: FieldTypeDefinition[] = [
     props: {},
     layout: "page-break",
     frappeFieldtype: "Tab Break",
+    isBoolean: false,
+    isDate: false,
+  },
+  {
+    // FB-15: explanation text between fields; the text is the description.
+    name: Fieldtype.PARAGRAPH,
+    component: Paragraph,
+    icon: Pilcrow,
+    props: {},
+    layout: "paragraph",
+    frappeFieldtype: "HTML",
+    isBoolean: false,
+    isDate: false,
+  },
+  {
+    // FB-18: single choice as radio buttons.
+    name: Fieldtype.RADIO,
+    component: Radio,
+    icon: CircleDot,
+    props: {},
+    layout: "default",
+    frappeFieldtype: "Select",
+    isBoolean: false,
+    isDate: false,
+  },
+  {
+    // FB-18: checkbox whose label carries a link (terms, privacy policy).
+    name: Fieldtype.CONSENT,
+    component: Consent,
+    icon: ShieldCheck,
+    props: {},
+    layout: "consent",
+    frappeFieldtype: "Check",
+    isBoolean: true,
+    isDate: false,
+  },
+  {
+    // FB-28: one checkbox per mailing type, stored in the Compliance Center.
+    name: Fieldtype.SUBSCRIPTIONS,
+    component: Subscriptions,
+    icon: MailCheck,
+    props: {},
+    layout: "description-first",
+    frappeFieldtype: "JSON",
     isBoolean: false,
     isDate: false,
   },

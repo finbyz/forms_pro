@@ -57,6 +57,8 @@ class FormCompiler:
         "description",
         "conditional_logic",
         "allow_negative",
+        # Help text style, upload rules, consent link, value maps and translations.
+        "field_settings",
         # Where the answer goes. A submission is validated and mapped against
         # the version it was made on, so the mapping belongs in the snapshot;
         # the public view strips these before a visitor sees the form.
@@ -117,6 +119,12 @@ class FormCompiler:
             "success_mode": self.form_doc.success_mode,
             "success_redirect_url": self.form_doc.get("success_redirect_url"),
             "stylesheet_url": self.form_doc.get("stylesheet_url") or "",
+            # FB-28 consent notice and FB-22 languages are what visitors see.
+            "show_consent_notice": self.form_doc.get("show_consent_notice") or 0,
+            "consent_notice": self.form_doc.get("consent_notice") or "",
+            "default_language": self.form_doc.get("default_language") or "",
+            "languages": self.form_doc.get("languages") or "",
+            "translations_json": self.form_doc.get("translations_json") or "",
             "fields": fields,
         }
 

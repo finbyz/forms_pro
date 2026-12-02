@@ -43,10 +43,18 @@ FORM_TO_FRAPPE_FIELDTYPE: dict[str, dict] = {
     "Heading 2": {"fieldtype": "HTML"},
     "Heading 3": {"fieldtype": "HTML"},
     "Page Break": {"fieldtype": "Tab Break"},
+    # FB-15: an explanation text block. Its text is the field's description.
+    "Paragraph": {"fieldtype": "HTML"},
+    # FB-18: single choice shown as radio buttons, stored like a Select.
+    "Radio": {"fieldtype": "Select"},
+    # FB-18: a checkbox whose label can carry a link (terms, privacy policy).
+    "Consent": {"fieldtype": "Check"},
+    # FB-28: one checkbox per mailing type; the answer is a list of topic names.
+    "Subscriptions": {"fieldtype": "JSON"},
 }
 
 
-_DISPLAY_ONLY_FIELDTYPES = {"Heading 1", "Heading 2", "Heading 3", "Page Break"}
+_DISPLAY_ONLY_FIELDTYPES = {"Heading 1", "Heading 2", "Heading 3", "Page Break", "Paragraph"}
 
 
 class FormField(Document):
@@ -92,7 +100,12 @@ class FormField(Document):
             "Heading 2",
             "Heading 3",
             "Page Break",
+            "Paragraph",
+            "Radio",
+            "Consent",
+            "Subscriptions",
         ]
+        field_settings: DF.Code | None
         hidden: DF.Check
         read_only: DF.Check
         label: DF.Data
@@ -140,5 +153,7 @@ class FormField(Document):
         }
         if tag := HEADING_MAP.get(self.fieldtype):
             return f"<{tag}>{escape_html(self.label or '')}</{tag}>"
+        if self.fieldtype == "Paragraph":
+            return f"<p>{escape_html(self.description or '')}</p>"
 
         return self.options

@@ -25,6 +25,10 @@ export enum Fieldtype {
   "HEADING_2" = "Heading 2",
   "HEADING_3" = "Heading 3",
   "PAGE_BREAK" = "Page Break",
+  "PARAGRAPH" = "Paragraph",
+  "RADIO" = "Radio",
+  "CONSENT" = "Consent",
+  "SUBSCRIPTIONS" = "Subscriptions",
 }
 
 export interface FormField {
@@ -62,6 +66,8 @@ export interface FormField {
   default?: string;
   /**	Conditional Logic : Code	*/
   conditional_logic?: string;
+  /**	Field Settings : Code (JSON)	*/
+  field_settings?: string;
   /**	Allow Negative Numbers : Check	*/
   allow_negative?: 0 | 1 | boolean;
 }

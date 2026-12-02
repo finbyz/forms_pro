@@ -31,7 +31,7 @@ from forms_pro.utils.form_generator import (
 OWNED_MODULE = "User Forms"
 
 #: Layout-only field types have no column to create.
-_NO_COLUMN = ("Heading 1", "Heading 2", "Heading 3", "Page Break")
+_NO_COLUMN = ("Heading 1", "Heading 2", "Heading 3", "Page Break", "Paragraph", "Subscriptions")
 
 #: Frappe reserves these; a form field labelled "Name" must not collide.
 _RESERVED = {

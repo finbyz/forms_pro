@@ -110,7 +110,7 @@ const classNames = computed<string>(() =>
 </script>
 
 <template>
-    <div v-if="isPageBreak(fieldtype)" />
+    <div v-if="isPageBreak(fieldtype) || fieldtype === Fieldtype.PARAGRAPH" />
     <SubmissionTableValue
         v-else-if="isTableField"
         :label="label"
@@ -125,7 +125,7 @@ const classNames = computed<string>(() =>
         </div>
 
         <Checkbox
-            v-if="fieldtype === Fieldtype.CHECKBOX"
+            v-if="fieldtype === Fieldtype.CHECKBOX || fieldtype === Fieldtype.CONSENT"
             class="mt-1"
             :modelValue="Boolean(value)"
             disabled

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FormExtraSettings from "./FormExtraSettings.vue";
 import { ref, watch, computed, defineAsyncComponent, onMounted } from "vue";
 import { Button, FormControl, Badge, createResource } from "frappe-ui";
 
@@ -35,8 +36,8 @@ const local = ref({
 
 /** Placeholders for this form's own answers, to show beside the pattern box. */
 const NOT_NAMEABLE = new Set([
-    "Heading 1", "Heading 2", "Heading 3", "Page Break",
-    "Table", "Multiselect", "Attach",
+    "Heading 1", "Heading 2", "Heading 3", "Page Break", "Paragraph",
+    "Table", "Multiselect", "Attach", "Subscriptions",
 ]);
 
 const namingFieldTokens = computed(() =>
@@ -543,6 +544,9 @@ async function updateRoute() {
             <p class="text-xs text-ink-gray-5">Redirect users here after successful submission. Use <code class="px-1 py-0.5 bg-surface-gray-1 rounded-1 text-ink-gray-7">&#123;&#123;submission_id&#125;&#125;</code> for dynamic IDs.</p>
           </div>
         </section>
+
+        <!-- FB-27 notification, FB-28 consent notice, FB-22 languages -->
+        <FormExtraSettings />
 
       </div>
     </div>

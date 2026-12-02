@@ -20,8 +20,12 @@ export const isPageBreak = (fieldtype: Fieldtype): boolean => {
   return fieldtype === Fieldtype.PAGE_BREAK;
 };
 
+export const isParagraph = (fieldtype: Fieldtype): boolean => {
+  return fieldtype === Fieldtype.PARAGRAPH;
+};
+
 export const isDisplayOnly = (fieldtype: Fieldtype): boolean => {
-  return isHeading(fieldtype) || isPageBreak(fieldtype);
+  return isHeading(fieldtype) || isPageBreak(fieldtype) || isParagraph(fieldtype);
 };
 
 export function scrubFieldname(label: string) {

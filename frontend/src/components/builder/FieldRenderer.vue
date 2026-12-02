@@ -3,6 +3,8 @@ import { computed } from "vue";
 import RenderField from "../RenderField.vue";
 import FieldLabel from "./FieldLabel.vue";
 import Heading from "@/components/fields/Heading.vue";
+import Paragraph from "@/components/fields/Paragraph.vue";
+import HelpText from "./HelpText.vue";
 import PageBreak from "@/components/fields/PageBreak.vue";
 import Table from "@/components/fields/Table.vue";
 import { useFieldOptions } from "@/utils/selectOptions";
@@ -21,6 +23,12 @@ const props = defineProps({
         type: Boolean,
         required: false,
         default: false,
+    },
+    /** FB-19: the validation message for this field, shown right under it. */
+    error: {
+        type: String,
+        required: false,
+        default: "",
     },
 });
 
@@ -72,7 +80,7 @@ const isDisabled = computed(() => props.disabled || !!fieldData.value.read_only)
                     :in-edit-mode="inEditMode"
                     @update:label="fieldData.label = $event"
                 />
-                <small class="text-gray-500">{{ fieldData.description }}</small>
+                <HelpText :field="fieldData" />
             </div>
         </div>
 
@@ -83,7 +91,7 @@ const isDisabled = computed(() => props.disabled || !!fieldData.value.read_only)
                 :in-edit-mode="inEditMode"
                 @update:label="fieldData.label = $event"
             />
-            <small class="text-gray-500">{{ fieldData.description }}</small>
+            <HelpText :field="fieldData" />
             <RenderField
                 v-model="modelValue"
                 :field="fieldData"
@@ -100,6 +108,35 @@ const isDisabled = computed(() => props.disabled || !!fieldData.value.read_only)
                 :in-edit-mode="inEditMode"
                 @update:label="fieldData.label = $event"
             />
+        </div>
+
+        <!-- paragraph: explanation text block (FB-15) -->
+        <div v-else-if="layout === 'paragraph'" class="w-full">
+            <Paragraph
+                :field="fieldData"
+                :in-edit-mode="inEditMode"
+                @update:description="fieldData.description = $event"
+            />
+        </div>
+
+        <!-- consent: checkbox with a linked label (FB-18); the label is the text -->
+        <div v-else-if="layout === 'consent'" class="w-full flex flex-col gap-1 my-1">
+            <input
+                v-if="inEditMode"
+                type="text"
+                placeholder="I agree to the {link}"
+                :value="fieldData.label"
+                class="bg-transparent border-none outline-none text-base focus:ring-0 w-full px-0 py-1"
+                @input="fieldData.label = ($event.target as HTMLInputElement).value"
+            />
+            <RenderField
+                v-model="modelValue"
+                :field="fieldData"
+                :in-edit-mode="inEditMode"
+                :class="{ 'pointer-events-none': inEditMode }"
+                :disabled="isDisabled"
+            />
+            <HelpText :field="fieldData" />
         </div>
 
         <!-- heading: renders field label as h1/h2/h3; no input -->
@@ -124,7 +161,7 @@ const isDisabled = computed(() => props.disabled || !!fieldData.value.read_only)
                 :class="{ 'pointer-events-none': inEditMode }"
                 :disabled="isDisabled"
             />
-            <small class="text-gray-500">{{ fieldData.description }}</small>
+            <HelpText :field="fieldData" />
         </div>
 
         <div v-else-if="layout === 'custom'" class="w-full space-y-4">
@@ -133,7 +170,7 @@ const isDisabled = computed(() => props.disabled || !!fieldData.value.read_only)
                 :in-edit-mode="inEditMode"
                 @update:label="fieldData.label = $event"
             />
-            <small class="text-gray-500">{{ fieldData.description }}</small>
+            <HelpText :field="fieldData" />
             <Table v-model="modelValue" :in-edit-mode="inEditMode" :doctype="fieldData.options" />
         </div>
 
@@ -151,8 +188,17 @@ const isDisabled = computed(() => props.disabled || !!fieldData.value.read_only)
                 :disabled="isDisabled"
                 :options="selectOptions"
             />
-            <small class="text-gray-500">{{ fieldData.description }}</small>
+            <HelpText :field="fieldData" />
         </div>
+
+        <p
+            v-if="error && !inEditMode"
+            class="fp-field-error text-sm text-red-600 -mt-1"
+            role="alert"
+            :data-field-error="fieldData.fieldname"
+        >
+            {{ error }}
+        </p>
 
         <component
             v-if="inEditMode && builderExtrasComponent"

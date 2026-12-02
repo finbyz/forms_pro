@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import FieldSettingsSection from "./FieldSettingsSection.vue";
 import { useEditForm } from "@/stores/editForm";
 import { FormControl } from "frappe-ui";
 import { FormField } from "@/types/formfield";
@@ -49,7 +50,7 @@ watch(
 );
 
 /** Field types whose `options` is a newline-separated list of choices. */
-const OPTION_LIST_TYPES = new Set(["Select", "Multiselect"]);
+const OPTION_LIST_TYPES = new Set(["Select", "Multiselect", "Radio", "Subscriptions"]);
 
 const takesOptionList = computed(() =>
     OPTION_LIST_TYPES.has(String(editFormStore.selectedField?.fieldtype ?? ""))
@@ -368,6 +369,7 @@ const groupedProperties = computed(() => {
                         v-bind="property.props"
                     />
                 </template>
+                <FieldSettingsSection :tab="activeTab" />
             </template>
         </div>
     </div>

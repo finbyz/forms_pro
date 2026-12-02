@@ -76,7 +76,7 @@ SEARCH_FIELDS = ("name", "target_name", "source_url", "utm_source", "utm_campaig
 
 # Layout, not questions. A heading or page break stores no answer, so offering
 # it as a filter would only produce a filter that can never match.
-NON_ANSWER_FIELDTYPES = {"Heading 1", "Heading 2", "Heading 3", "Page Break"}
+NON_ANSWER_FIELDTYPES = {"Heading 1", "Heading 2", "Heading 3", "Page Break", "Paragraph"}
 
 OPERATORS = {
     "=": "=",
