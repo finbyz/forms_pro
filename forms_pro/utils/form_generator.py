@@ -10,8 +10,8 @@ FORMS_PRO_ROLE = "Forms Pro User"
 
 @frappe.whitelist(methods=["POST"])
 def create_form_with_doctype(
-    doctype: str,
     team_id: str | None = None,
+    doctype: str | None = None,
     form_name: str | None = None,
     folder: str | None = None,
 ):
@@ -22,6 +22,8 @@ def create_form_with_doctype(
             frappe.PermissionError,
         )
 
+    if not doctype:
+        frappe.throw(_("Select a DocType for the form."))
     team_id = team_id or default_team_id()
     if not team_id:
         frappe.throw(_("No Forms Pro team is available for your user."))
@@ -58,7 +60,11 @@ def default_team_id() -> str | None:
 
 
 @frappe.whitelist(methods=["POST"])
-def create_form(form_name: str, team_id: str | None = None, folder: str | None = None):
+def create_form(
+    team_id: str | None = None,
+    form_name: str | None = None,
+    folder: str | None = None,
+):
     roles = frappe.get_roles(frappe.session.user)
     if FORMS_PRO_ROLE not in roles:
         frappe.throw(
@@ -69,6 +75,8 @@ def create_form(form_name: str, team_id: str | None = None, folder: str | None =
     team_id = team_id or default_team_id()
     if not team_id:
         frappe.throw(_("No Forms Pro team is available for your user."))
+    if not form_name:
+        frappe.throw(_("Enter a form name."))
     folder = folder or None
     if folder and not frappe.db.exists("FP Form Folder", folder):
         frappe.throw(_("Folder {0} does not exist").format(folder))
@@ -229,6 +237,11 @@ class FormGenerator:
         if self.folder:
             form_document.folder = self.folder
         form_document.document_type = "System"
+        # FB-21: a theme marked "Default for New Forms" is applied straight away.
+        from forms_pro.api.v1.builder.themes import default_theme
+
+        if theme := default_theme():
+            form_document.theme, form_document.theme_overrides_json = theme
         form_document.insert(ignore_permissions=True)
 
         add_docshare(

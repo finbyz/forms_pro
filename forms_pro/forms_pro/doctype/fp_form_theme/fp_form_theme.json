@@ -11,7 +11,9 @@
         "background_color",
         "input_radius",
         "card_radius",
-        "custom_css"
+        "custom_css",
+        "theme_json",
+        "is_default"
     ],
     "fields": [
         {
@@ -56,11 +58,24 @@
             "fieldtype": "Code",
             "label": "Custom CSS",
             "options": "CSS"
+        },
+        {
+            "fieldname": "theme_json",
+            "fieldtype": "Code",
+            "label": "Theme Tokens",
+            "options": "JSON",
+            "description": "Design tab tokens (colours, fonts, radius)."
+        },
+        {
+            "default": "0",
+            "fieldname": "is_default",
+            "fieldtype": "Check",
+            "label": "Default for New Forms"
         }
     ],
     "index_web_pages_for_search": 1,
     "links": [],
-    "modified": "2026-09-17 10:00:00.000000",
+    "modified": "2026-12-02 10:00:00.000000",
     "modified_by": "Administrator",
     "module": "Forms Pro",
     "name": "FP Form Theme",
@@ -78,6 +93,19 @@
             "role": "System Manager",
             "share": 1,
             "write": 1
+        },
+        {
+            "create": 1,
+            "read": 1,
+            "write": 1,
+            "delete": 1,
+            "role": "Forms Pro User",
+            "if_owner": 0,
+            "report": 1,
+            "export": 1,
+            "print": 0,
+            "share": 0,
+            "email": 0
         }
     ],
     "sort_field": "modified",

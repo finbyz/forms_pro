@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, watch, computed } from "vue";
-import { Button, FormControl, Tooltip, Badge } from "frappe-ui";
+import { Button, FormControl, Tooltip, Badge, createResource } from "frappe-ui";
 import { useEditForm } from "@/stores/editForm";
 import { ensureFontLoaded, applyTheme } from "@/utils/formTheme";
 import FieldRenderer from "@/components/builder/FieldRenderer.vue";
@@ -151,36 +151,77 @@ function resetTheme() {
   tokens.value = { ...defaults };
 }
 
-function saveTheme() {
-  const theme = {
-    name: `Custom Theme ${new Date().toLocaleDateString()}`,
-    tokens: tokens.value,
-    created_at: new Date().toISOString(),
-  };
-  const existing = JSON.parse(localStorage.getItem("forms_pro_themes") || "[]");
-  existing.push(theme);
-  localStorage.setItem("forms_pro_themes", JSON.stringify(existing));
-  toast.success("Theme saved");
-}
-
-function loadTheme(theme: any) {
-  tokens.value = { ...defaults, ...theme.tokens };
-  toast.success("Theme loaded");
-}
-
-const savedThemes = computed(() => {
-  try {
-    return JSON.parse(localStorage.getItem("forms_pro_themes") || "[]");
-  } catch {
-    return [];
-  }
+/**
+ * FB-21: themes are FP Form Theme records shared by everyone who builds
+ * forms (they used to live in one browser's localStorage). Applying one is a
+ * single click; the theme marked "default" is applied to every new form.
+ */
+type SavedTheme = { name: string; theme_name: string; theme_json?: string; is_default?: number };
+const savedThemes = ref<SavedTheme[]>([]);
+const themesResource = createResource({
+  url: "forms_pro.api.v1.builder.themes.list_themes",
+  auto: true,
+  onSuccess: (data: SavedTheme[]) => (savedThemes.value = (data || []).filter((t) => t.theme_json)),
+  onError: () => (savedThemes.value = []),
 });
 
-function deleteTheme(index: number) {
-  const themes = savedThemes.value;
-  themes.splice(index, 1);
-  localStorage.setItem("forms_pro_themes", JSON.stringify(themes));
+async function saveTheme() {
+  const name = window.prompt("Theme name", editFormStore.formData?.title ? `${editFormStore.formData.title} theme` : "");
+  if (!name || !name.trim()) return;
+  const exists = savedThemes.value.some((t) => t.name === name.trim());
+  if (exists && !window.confirm(`Replace the saved theme "${name.trim()}"?`)) return;
+  try {
+    await createResource({
+      url: "forms_pro.api.v1.builder.themes.save_theme",
+      method: "POST",
+      params: { theme_name: name.trim(), theme_json: JSON.stringify(tokens.value) },
+    }).submit();
+    toast.success("Theme saved for all forms");
+    themesResource.reload();
+  } catch (e: any) {
+    toast.error(e?.messages?.[0] || "Could not save the theme");
+  }
 }
+
+function loadTheme(theme: SavedTheme) {
+  try {
+    tokens.value = { ...defaults, ...JSON.parse(theme.theme_json || "{}") };
+    if (editFormStore.formResource?.doc) editFormStore.formResource.doc.theme = theme.name;
+    toast.success(`Theme "${theme.theme_name || theme.name}" applied`);
+  } catch {
+    toast.error("This theme cannot be read");
+  }
+}
+
+async function deleteTheme(theme: SavedTheme) {
+  if (!window.confirm(`Delete the theme "${theme.theme_name || theme.name}" for everyone?`)) return;
+  try {
+    await createResource({
+      url: "forms_pro.api.v1.builder.themes.delete_theme",
+      method: "POST",
+      params: { theme_name: theme.name },
+    }).submit();
+    themesResource.reload();
+  } catch (e: any) {
+    toast.error(e?.messages?.[0] || "Could not delete the theme");
+  }
+}
+
+async function toggleDefault(theme: SavedTheme) {
+  try {
+    await createResource({
+      url: "forms_pro.api.v1.builder.themes.set_default_theme",
+      method: "POST",
+      params: { theme_name: theme.is_default ? null : theme.name },
+    }).submit();
+    toast.success(theme.is_default ? "No default theme for new forms" : `New forms will use "${theme.theme_name || theme.name}"`);
+    themesResource.reload();
+  } catch (e: any) {
+    toast.error(e?.messages?.[0] || "Could not change the default theme");
+  }
+}
+
+const fileInput = ref<HTMLInputElement | null>(null);
 
 // Contrast ratio calculation (WCAG)
 function getLuminance(hex: string): number {
@@ -281,31 +322,45 @@ function importTheme(file: File) {
             <Button variant="ghost" size="sm" @click="saveTheme"><lucide-save class="w-3 h-3" aria-hidden="true" /></Button>
           </Tooltip>
           <Tooltip text="Export Theme" placement="bottom">
-            <Button variant="ghost" size="sm" @click="exportTheme"><lucide-folder-open class="w-3 h-3" aria-hidden="true" /></Button>
+            <Button variant="ghost" size="sm" @click="exportTheme"><lucide-download class="w-3 h-3" aria-hidden="true" /></Button>
+          </Tooltip>
+          <Tooltip text="Import Theme" placement="bottom">
+            <Button variant="ghost" size="sm" @click="fileInput?.click()"><lucide-upload class="w-3 h-3" aria-hidden="true" /></Button>
           </Tooltip>
           <Tooltip text="Reset to Defaults" placement="bottom">
-            <Button variant="ghost" size="sm" @click="resetTheme"><lucide-eye class="w-3 h-3" aria-hidden="true" /></Button>
+            <Button variant="ghost" size="sm" @click="resetTheme"><lucide-rotate-ccw class="w-3 h-3" aria-hidden="true" /></Button>
           </Tooltip>
+          <input
+            ref="fileInput"
+            type="file"
+            accept=".json"
+            class="hidden"
+            @change="(e: any) => e.target.files?.[0] && importTheme(e.target.files[0])"
+          />
         </div>
       </div>
 
-      <!-- Saved Themes -->
-      <div v-if="savedThemes.length" class="flex flex-col gap-2 p-3 bg-gray-50 rounded-lg">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-semibold text-gray-500 uppercase">Saved Themes</span>
-          <input type="file" accept=".json" @change="importTheme($event.target.files[0])" class="hidden" ref="fileInput" />
-          <Button variant="ghost" size="sm" @click="$refs.fileInput?.click()"><lucide-contrast class="w-3 h-3" aria-hidden="true" /></Button>
-        </div>
-        <div class="flex flex-wrap gap-1">
-          <button
-            v-for="(theme, i) in savedThemes"
-            :key="theme.name + i"
-            class="text-xs px-2 py-1 bg-white rounded border hover:bg-gray-50 flex items-center gap-1"
-            @click="loadTheme(theme)"
-          >
-            <span>{{ theme.name }}</span>
-            <button @click.stop="deleteTheme(i)" class="text-red-500 hover:text-red-700 text-xs">×</button>
+      <!-- Saved Themes (FB-21: shared, stored in FP Form Theme) -->
+      <div class="flex flex-col gap-2 p-3 bg-gray-50 rounded-lg" data-testid="saved-themes">
+        <span class="text-xs font-semibold text-gray-500 uppercase">Saved Themes</span>
+        <p v-if="!savedThemes.length" class="text-xs text-gray-500">
+          No saved themes yet. Save this one to apply it to other forms in one click.
+        </p>
+        <div
+          v-for="theme in savedThemes"
+          :key="theme.name"
+          class="flex items-center justify-between gap-1 text-xs bg-white rounded border px-2 py-1"
+        >
+          <button class="flex-1 text-left truncate hover:underline" :title="`Apply ${theme.theme_name || theme.name}`" @click="loadTheme(theme)">
+            {{ theme.theme_name || theme.name }}
           </button>
+          <button
+            class="px-1"
+            :class="theme.is_default ? 'text-amber-600' : 'text-gray-400 hover:text-gray-700'"
+            :title="theme.is_default ? 'Default for new forms (click to clear)' : 'Use for new forms'"
+            @click="toggleDefault(theme)"
+          >★</button>
+          <button class="text-red-500 hover:text-red-700 px-1" title="Delete theme" @click="deleteTheme(theme)">×</button>
         </div>
       </div>
 
