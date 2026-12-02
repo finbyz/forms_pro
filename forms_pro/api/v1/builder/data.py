@@ -87,6 +87,7 @@ def duplicate_form(form_name):
         frappe.throw(_("You are not allowed to create forms."), frappe.PermissionError)
 
     source = frappe.get_doc("Form", form_name)
+    source.check_permission("read")
 
     new_doc = frappe.copy_doc(source)
     new_doc.title = _("{0} (Copy)").format(source.title)
