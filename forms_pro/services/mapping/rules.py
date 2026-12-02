@@ -1,8 +1,12 @@
 import frappe
 from frappe import _
 
-DISPLAY_FIELDS = {"Heading 1", "Heading 2", "Heading 3", "Page Break"}
+DISPLAY_FIELDS = {"Heading 1", "Heading 2", "Heading 3", "Page Break", "Paragraph"}
+#: Answers Forms Pro handles itself instead of writing them to a target column (FB-28).
+SELF_HANDLED_FIELDS = {"Subscriptions"}
 MATCH_FIELD_TYPES = {"Data", "Link", "Select", "Phone", "Int"}
+#: Choice fields that may fill a multi-value (Table MultiSelect) target (FB-12).
+CHOICE_FIELDS = {"Multiselect", "Select", "Radio"}
 
 
 def effective_target(field, meta):
@@ -14,7 +18,8 @@ def effective_target(field, meta):
         if definition.fieldtype == "Table" and field.fieldtype != "Table":
             return None
         if definition.fieldtype == "Table MultiSelect" and not (
-            field.fieldtype == "Table" or (field.fieldtype == "Multiselect" and field.get("target_field"))
+            field.fieldtype == "Table"
+            or (field.fieldtype in CHOICE_FIELDS and field.get("target_field"))
         ):
             return None
         return target
@@ -32,8 +37,19 @@ def multiselect_rows(definition, field, value):
     link = multiselect_link(definition)
     if not link:
         frappe.throw(_("Configure a Link field for {0}.").format(definition.label))
+    from forms_pro.services.field_settings import settings_of
+
+    if isinstance(value, str) and value.startswith("["):
+        try:
+            value = frappe.parse_json(value)
+        except Exception:
+            pass
     values = value if isinstance(value, list) else [value]
     offered = {option.strip() for option in (field.options or "").splitlines() if option.strip()}
+    # An answer mapped to another value (FB-12) arrives here already mapped.
+    value_map = settings_of(field).get("value_map") or {}
+    if isinstance(value_map, dict):
+        offered |= {str(v).strip() for v in value_map.values() if str(v or "").strip()}
     selected = {}
     for item in values:
         if field.fieldtype == "Table" and isinstance(item, dict):
@@ -43,7 +59,7 @@ def multiselect_rows(definition, field, value):
                 continue
             frappe.throw(_("Choose a valid option for {0}.").format(field.label))
         item = item.strip()
-        if field.fieldtype == "Multiselect" and item not in offered:
+        if field.fieldtype in CHOICE_FIELDS and item not in offered:
             frappe.throw(_("Choose an offered option for {0}.").format(field.label))
         selected[item] = None
     if not selected:
@@ -61,7 +77,10 @@ def mapping_warnings(form, fields=None, payload=None, strategy=None):
     meta = frappe.get_meta(form.target_doctype)
     warnings = []
     for field in fields if fields is not None else form.fields:
-        if field.fieldtype in DISPLAY_FIELDS or effective_target(field, meta):
+        if field.fieldtype in DISPLAY_FIELDS or field.fieldtype in SELF_HANDLED_FIELDS or effective_target(field, meta):
+            continue
+        if form.target_doctype == "Lead" and (field.get("target_field") or "").startswith("contact."):
+            # Written to the Lead's Contact (FB-23).
             continue
         if payload is not None:
             value = field.get("default") if field.get("hidden") or field.get("read_only") or field.get("mapping_type") == "Constant" else payload.get(

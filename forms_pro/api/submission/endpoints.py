@@ -20,12 +20,54 @@ from forms_pro.services.submissions import listing
 from .schema import UserSubmissionResponse
 
 
+_BOOLEAN_FIELDTYPES = ("Switch", "Checkbox", "Consent", "Check")
+#: Required means "must be ticked" for these.
+_MUST_TICK_FIELDTYPES = ("Checkbox", "Consent", "Check")
+
+
+def _coerce_boolean(value: Any) -> bool:
+    if isinstance(value, str):
+        return value.strip().lower() in ("1", "true", "yes", "checked", "on")
+    return bool(value)
+
+
+def _visible_label(field: Any) -> str:
+    """A consent label reads "I accept the {link}"; name it as the visitor sees it."""
+    label = field.label or field.fieldname
+    if "{link}" not in (label or ""):
+        return label
+    from forms_pro.services.field_settings import settings_of
+
+    link_text = (settings_of(field).get("consent") or {}).get("link_text") or ""
+    return " ".join(label.replace("{link}", link_text).split())
+
+
+def _attachment_error(form: "Form", field: Any, value: Any) -> str | None:
+    """
+    An Attach answer may only name files uploaded for this form field (FB-17,
+    FB-30), and no more of them than the field allows.
+    """
+    from forms_pro.services.field_settings import file_urls, upload_rules
+    from forms_pro.services.uploads.form_files import pending_files
+
+    urls = file_urls(value)
+    if not urls:
+        return None
+    rules = upload_rules(field)
+    if len(urls) > rules["max_files"]:
+        return _("{0}: upload at most {1} files.").format(field.label, rules["max_files"])
+    known = set(pending_files(getattr(form, "name", None), field.fieldname, urls))
+    if any(url not in known for url in urls):
+        return _("{0}: a file is missing. Please upload it again.").format(field.label)
+    return None
+
+
 def _coerce_field_value(value: Any, fieldtype: str) -> Any:
     """Coerce a submitted value to its comparable type, matching frontend conditionals.ts logic."""
     if value is None or value == "":
         return None
-    # Matches isBoolean types in the frontend registry (Switch, Checkbox, Check)
-    if fieldtype in ("Switch", "Checkbox", "Check"):
+    # Matches isBoolean types in the frontend registry (Switch, Checkbox, Consent, Check)
+    if fieldtype in _BOOLEAN_FIELDTYPES:
         if isinstance(value, str):
             v = value.strip().lower()
             return v in ("1", "true", "yes", "checked", "on")
@@ -332,9 +374,20 @@ def _validate_form_response(form: "Form", form_data: dict, fields: list | None =
 
         value = form_data.get(field.fieldname)
         is_empty = value is None or value == "" or value == []
+        # FB-13/FB-18: a required checkbox (a consent above all) must be ticked;
+        # an unticked one arrives as False / 0, which is not "empty" above.
+        # A Switch stays a yes/no answer where "no" is a valid answer.
+        if field.fieldtype in _MUST_TICK_FIELDTYPES and not is_empty:
+            is_empty = not _coerce_boolean(value)
         if is_required and is_empty:
-            errors.append(_("{0} is required").format(field.label))
+            errors.append(_("{0} is required").format(_visible_label(field)))
             continue
+
+        if field.fieldtype == "Attach":
+            problem = _attachment_error(form, field, value)
+            if problem:
+                errors.append(problem)
+                continue
 
         problem = _format_error(field, value) or _length_error(field, target_meta, value)
         if problem:
@@ -394,6 +447,11 @@ def _sanitize_metadata(raw: dict[str, Any] | str | None) -> dict[str, str]:
     referrer = _safe_tracking_url(raw.get("referrer"))
     if referrer:
         cleaned["referrer"] = referrer
+
+    # FB-22: the language the visitor read the form in, a short code only.
+    language = str(raw.get("language") or "").strip().lower()[:10]
+    if re.fullmatch(r"[a-z]{2,3}(-[a-z0-9]{2,8})?", language):
+        cleaned["language"] = language
 
     for key in _TRACKING_PARAM_KEYS:
         val = raw.get(key)
@@ -767,6 +825,101 @@ def get_submission_for_document(doctype: str, docname: str) -> dict | None:
         "submission": submission.name if submission else None,
         "submitted_at": submission.submitted_at if submission else None,
     }
+
+
+_SUMMARY_FIELDS = (
+    "name", "form", "submitted_at", "source_url", "referrer", "utm_source", "utm_medium",
+    "utm_campaign", "utm_term", "utm_content", "gclid", "language", "payload", "form_version",
+    "target_doctype", "target_name",
+)
+
+
+@frappe.whitelist()
+def get_submission_summary(doctype: str, docname: str) -> dict | None:
+    """
+    FB-24: every form submission of a Lead or Contact, with where the person
+    first came from, where they came from last, and what they asked for last.
+
+    A Contact also sees the submissions of the Leads it is linked to.
+    """
+    if doctype not in ("Lead", "Contact") or not docname:
+        return None
+    if not frappe.has_permission(doctype, "read", docname):
+        frappe.throw(_("You do not have read access to this document"), frappe.PermissionError)
+
+    sub = frappe.qb.DocType("FP Form Submission")
+    condition = (sub.target_doctype == doctype) & (sub.target_name == docname)
+    if doctype == "Contact":
+        leads = frappe.get_all(
+            "Dynamic Link",
+            filters={"parenttype": "Contact", "parent": docname, "link_doctype": "Lead"},
+            pluck="link_name",
+        )
+        condition = condition | (sub.contact == docname)
+        if leads:
+            condition = condition | ((sub.target_doctype == "Lead") & sub.target_name.isin(leads))
+    rows = (
+        frappe.qb.from_(sub)
+        .select(*[sub[f] for f in _SUMMARY_FIELDS])
+        .where(condition & (sub.status == "Success"))
+        .orderby(sub.submitted_at, order=frappe.qb.desc)
+        .limit(50)
+        .run(as_dict=True)
+    )
+    if not rows:
+        return None
+
+    titles = {
+        r.name: r.title
+        for r in frappe.get_all("Form", filters={"name": ["in", list({row.form for row in rows})]}, fields=["name", "title"])
+    }
+
+    def source(row):
+        return {
+            "submission": row.name,
+            "form": row.form,
+            "form_title": titles.get(row.form) or row.form,
+            "submitted_at": row.submitted_at,
+            "page_url": row.source_url,
+            "referrer": row.referrer,
+            "utm_source": row.utm_source,
+            "utm_medium": row.utm_medium,
+            "utm_campaign": row.utm_campaign,
+            "utm_term": row.utm_term,
+            "utm_content": row.utm_content,
+            "gclid": row.gclid,
+            "language": row.language,
+        }
+
+    latest = rows[0]
+    return {
+        "count": len(rows),
+        "original": source(rows[-1]),
+        "latest": source(latest),
+        "request": _answers_of(latest),
+        "submissions": [source(row) for row in rows],
+    }
+
+
+def _answers_of(row) -> list[dict]:
+    """The latest submission's answers, labelled, for the summary."""
+    from forms_pro.services.submissions.after_submit import _display
+
+    try:
+        payload = frappe.parse_json(row.payload or "{}") or {}
+    except Exception:
+        payload = {}
+    form = frappe.get_doc("Form", row.form)
+    fields = published_fields(form, row.form_version)
+    answers = []
+    for field in fields:
+        if field.fieldtype in _DISPLAY_ONLY_FIELDTYPES or field.fieldtype == "Password":
+            continue
+        value = payload.get(field.fieldname)
+        if value in (None, "", [], False):
+            continue
+        answers.append({"label": field.label or field.fieldname, "value": _display(field, value)[:500]})
+    return answers
 
 
 @frappe.whitelist()

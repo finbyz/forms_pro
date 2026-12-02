@@ -74,6 +74,77 @@
     });
 })();
 
+// Forms Pro: submission summary on a Lead or Contact (FB-24).
+//
+// Shows where the person first came from (first form, page, UTM, referrer),
+// where they came from last, what they asked for in the latest submission,
+// and every submission with a link to it.
+(function () {
+    if (typeof frappe === "undefined" || typeof $ === "undefined") return;
+
+    const esc = (v) => frappe.utils.escape_html(v == null ? "" : String(v));
+
+    function sourceLines(src) {
+        const rows = [
+            [__("Form"), src.form_title],
+            [__("Date"), src.submitted_at ? frappe.datetime.str_to_user(src.submitted_at) : ""],
+            [__("Page"), src.page_url],
+            [__("Referrer"), src.referrer],
+            [__("Source"), src.utm_source],
+            [__("Medium"), src.utm_medium],
+            [__("Campaign"), src.utm_campaign],
+            [__("Term"), src.utm_term],
+            [__("Content"), src.utm_content],
+            [__("GCLID"), src.gclid],
+            [__("Language"), src.language],
+        ].filter(([, v]) => v);
+        return rows
+            .map(([k, v]) => `<div class="small"><span class="text-muted">${esc(k)}:</span> ${esc(v)}</div>`)
+            .join("");
+    }
+
+    function render(frm, data) {
+        frm.dashboard.parent.find(".fp-summary-section").remove();
+        if (!data) return;
+        const link = (s) =>
+            `/forms/manage/${encodeURIComponent(s.form)}/submissions?submission=${encodeURIComponent(s.submission)}`;
+        const request = (data.request || [])
+            .map((a) => `<div class="small"><span class="text-muted">${esc(a.label)}:</span> ${esc(a.value)}</div>`)
+            .join("");
+        const list = (data.submissions || [])
+            .map(
+                (s) =>
+                    `<li class="small"><a href="${link(s)}" target="_blank" rel="noopener">${esc(
+                        s.form_title
+                    )}</a> <span class="text-muted">${esc(
+                        s.submitted_at ? frappe.datetime.str_to_user(s.submitted_at) : ""
+                    )}</span></li>`
+            )
+            .join("");
+        const html = `<div class="fp-submission-summary row">
+            <div class="col-sm-4"><h6>${esc(__("Original source"))}</h6>${sourceLines(data.original)}</div>
+            <div class="col-sm-4"><h6>${esc(__("Latest source"))}</h6>${sourceLines(data.latest)}</div>
+            <div class="col-sm-4"><h6>${esc(__("Latest request"))}</h6>${request || `<div class="small text-muted">-</div>`}</div>
+            <div class="col-sm-12" style="margin-top:8px"><h6>${esc(
+                __("Form submissions ({0})", [data.count])
+            )}</h6><ul style="padding-left:16px;margin:0">${list}</ul></div>
+        </div>`;
+        frm.dashboard.add_section(html, __("Form submissions"), "custom fp-summary-section");
+        frm.dashboard.show();
+    }
+
+    for (const doctype of ["Lead", "Contact"]) {
+        frappe.ui.form.on(doctype, "refresh", function (frm) {
+            if (frm.is_new()) return;
+            frappe.call({
+                method: "forms_pro.api.submission.get_submission_summary",
+                args: { doctype: frm.doc.doctype, docname: frm.doc.name },
+                callback: (r) => render(frm, r && r.message),
+            });
+        });
+    }
+})();
+
 // Forms Pro: read back a password a visitor submitted.
 //
 // Frappe encrypts a Password field and sends the desk `***`; its own eye icon

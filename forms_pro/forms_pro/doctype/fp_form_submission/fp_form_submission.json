@@ -32,7 +32,9 @@
    "utm_campaign",
    "utm_term",
    "utm_content",
-   "gclid"
+   "gclid",
+   "language",
+   "contact"
   ],
  "fields": [
 {
@@ -202,10 +204,27 @@
     "fieldname": "gclid",
     "fieldtype": "Data",
     "label": "GCLID"
+   },
+   {
+    "description": "Language the visitor filled the form in (FB-22).",
+    "fieldname": "language",
+    "fieldtype": "Data",
+    "label": "Language",
+    "length": 10,
+    "read_only": 1
+   },
+   {
+    "description": "Contact found or created for a Lead submission (FB-23).",
+    "fieldname": "contact",
+    "fieldtype": "Link",
+    "label": "Contact",
+    "options": "Contact",
+    "read_only": 1,
+    "search_index": 1
    }
  ],
  "links": [],
- "modified": "2026-01-01 00:00:00.000000",
+ "modified": "2026-12-02 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Forms Pro",
  "name": "FP Form Submission",

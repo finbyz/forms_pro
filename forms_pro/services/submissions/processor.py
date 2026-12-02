@@ -13,8 +13,16 @@ import frappe
 from frappe import _
 
 from forms_pro.services.authoring.target_fields import build_links
+from forms_pro.services.field_settings import (
+    UPDATE_FILL_EMPTY,
+    UPDATE_OVERWRITE,
+    file_urls,
+    map_value,
+    update_rule,
+)
 from forms_pro.services.mapping.adapters import get_adapter
 from forms_pro.services.mapping.rules import effective_target, mapping_warnings, matching_field, multiselect_rows
+from forms_pro.services.submissions.contacts import contact_target, sync_lead_contact
 from forms_pro.utils.form_generator import (
     LINKED_FORM_FIELDOPTIONS,
     SUBMISSION_STATUS_FIELDOPTIONS,
@@ -73,6 +81,8 @@ class SubmissionProcessor:
                 self._update_processing_status(submission.name, "Completed")
                 self._mark_success(submission.name, mapped_data)
                 self._update_target_ref(submission.name, None, "Collect Only")
+                self._attach_files(submission.name, None)
+                self._after_submit(submission.name, None, None, self._submitted_email())
                 self._notify_submitted(submission.name, None, "Collect Only")
                 return {"submission_id": submission.name, "status": "Success"}
 
@@ -102,9 +112,16 @@ class SubmissionProcessor:
                     target_doc = existing
                 else:
                     values = mapped_data if existing is None else self._values_for_update(mapped_data, existing, match_field)
+                    if existing is not None:
+                        # "Always overwrite" on a multi-value field replaces its rows (FB-23).
+                        for key in values:
+                            df = adapter.target_meta.get_field(key)
+                            if df and df.fieldtype == "Table MultiSelect" and self.update_rules.get(key) == UPDATE_OVERWRITE:
+                                existing.set(key, [])
                     target_doc = adapter.prepare_document(values, existing=existing)
                     adapter.after_mapping(target_doc, values)
                     self._stamp_tracking_fields(target_doc, submission.name, keep_existing=existing is not None)
+                    self._stamp_source(target_doc, is_new=existing is None)
                     if self.form_doc.owns_target_doctype():
                         # A form-owned DocType mirrors the draft on every save, required
                         # flags included, while visitors fill in the published version.
@@ -115,10 +132,14 @@ class SubmissionProcessor:
                     target_doc = adapter.persist(target_doc, "Update Existing" if existing is not None else "Create New")
 
             self._update_target_ref(submission.name, target_doc.name, operation)
+            # A closed Lead is left alone, its Contact included.
+            contact = None if locked else self._sync_contact(submission.name, target_doc, match_value)
+            self._attach_files(submission.name, target_doc)
             self._update_processing_status(submission.name, "Completed")
             self._mark_success(submission.name, mapped_data)
 
             self._share_documents(submission.name, target_doc if existing is None else None)
+            self._after_submit(submission.name, target_doc, contact, match_value)
             self._notify_submitted(submission.name, target_doc, operation)
 
             return {
@@ -183,6 +204,7 @@ class SubmissionProcessor:
         submission.utm_term = self._bounded_meta("utm_term", 140)
         submission.utm_content = self._bounded_meta("utm_content", 140)
         submission.gclid = self._bounded_meta("gclid", 140)
+        submission.language = self._bounded_meta("language", 10)
         submission.insert(ignore_permissions=True, ignore_mandatory=True)
         return submission
 
@@ -218,10 +240,17 @@ class SubmissionProcessor:
         otherwise rewrite that record.
         """
         values = {}
+        rules = getattr(self, "update_rules", {})
         for key, value in mapped.items():
             if key == match_field or key in self.fixed_targets:
                 continue
-            if key in getattr(self, "multiselect_targets", ()) or existing.get(key) in (None, "", [], ()):
+            rule = rules.get(key)
+            is_empty = existing.get(key) in (None, "", [], ())
+            if key in getattr(self, "multiselect_targets", ()):
+                # "Add" (the default) appends; "Fill if empty" only fills an empty list.
+                if rule != UPDATE_FILL_EMPTY or is_empty:
+                    values[key] = value
+            elif rule == UPDATE_OVERWRITE or is_empty:
                 values[key] = value
         return values
 
@@ -298,6 +327,11 @@ class SubmissionProcessor:
         mapped: dict[str, Any] = {}
         self.fixed_targets = set()
         self.multiselect_targets = set()
+        self.update_rules = {}
+        # Answers for the Lead's Contact: target_field "contact.<fieldname>" (FB-12, FB-23).
+        self.contact_values = {}
+        self.contact_rules = {}
+        contact_meta = frappe.get_meta("Contact") if self.form_doc.target_doctype == "Lead" else None
 
         for field in self.fields:
             # A field added from the palette carries no `target_field`; the
@@ -306,6 +340,10 @@ class SubmissionProcessor:
             # plainly the column meant, so use it. Without this a hidden field
             # with a preset value was dropped on the floor -- the whole point of
             # "set it, hide it, every submission gets it" silently did nothing.
+            contact_field = contact_meta and contact_target(field.get("target_field"))
+            if contact_field:
+                self._map_contact_answer(field, contact_meta, contact_field)
+                continue
             target = effective_target(field, target_meta)
             if not target:
                 continue
@@ -327,16 +365,131 @@ class SubmissionProcessor:
                     if val is None and getattr(field, "field_key", None):
                         val = self.form_data.get(field.field_key)
                     if val is not None:
-                        mapped[target] = val
+                        # Answer options become the target's own values (FB-12).
+                        mapped[target] = map_value(field, val)
             definition = target_meta.get_field(target)
+            self.update_rules[target] = update_rule(field, definition.fieldtype)
+            if target in mapped and field.fieldtype == "Attach" and definition.fieldtype in ("Attach", "Attach Image"):
+                # Several files (FB-17): the column holds the first; all of them
+                # are attached to the record by _attach_files.
+                urls = file_urls(mapped[target])
+                mapped[target] = urls[0] if urls else None
             if target in mapped and definition.fieldtype == "Table MultiSelect":
                 mapped[target] = multiselect_rows(definition, field, mapped[target])
-                if field.fieldtype == "Multiselect":
+                if field.fieldtype != "Table":
                     self.multiselect_targets.add(target)
         self.warnings = mapping_warnings(
             self.form_doc, self.fields, self.form_data, strategy=self.record_strategy
         )
         return mapped
+
+    def _map_contact_answer(self, field, contact_meta, fieldname: str) -> None:
+        """Keep an answer for the Lead's Contact (``contact.<fieldname>``)."""
+        definition = contact_meta.get_field(fieldname)
+        if not definition or (field.get("mapping_type") or "Direct") not in ("Direct", "Constant"):
+            return
+        if field.get("mapping_type") == "Constant" or field.hidden or field.get("read_only"):
+            value = field.default
+        else:
+            value = self.form_data.get(field.fieldname)
+            value = map_value(field, value) if value not in (None, "") else value
+        if value in (None, "", []):
+            return
+        if definition.fieldtype == "Table MultiSelect":
+            value = multiselect_rows(definition, field, value)
+        self.contact_values[fieldname] = value
+        self.contact_rules[fieldname] = update_rule(field, definition.fieldtype)
+
+    def _submitted_email(self) -> str | None:
+        """The visitor's e-mail: the first Email answer."""
+        for field in self.fields:
+            if field.fieldtype == "Email":
+                value = str(self.form_data.get(field.fieldname) or "").strip().lower()
+                if value:
+                    return value
+        return None
+
+    def _language(self) -> str | None:
+        language = (getattr(self, "metadata", None) or {}).get("language") or ""
+        language = str(language).strip().lower()
+        return language if language and frappe.db.exists("Language", language) else None
+
+    def _stamp_source(self, target_doc: Any, is_new: bool = False) -> None:
+        """
+        Fill the record's Source, Medium, Campaign and Language from the visit (FB-24, FB-25).
+
+        Only empty fields are filled, so a Lead keeps its original source and
+        the submissions list keeps every later one.
+        """
+        meta = frappe.get_meta(target_doc.doctype)
+        metadata = getattr(self, "metadata", None) or {}
+        source = metadata.get("utm_source")
+        if not source:
+            from urllib.parse import urlsplit
+
+            for key in ("referrer", "source_url"):
+                host = urlsplit(metadata.get(key) or "").hostname
+                if host:
+                    source = host.removeprefix("www.")
+                    break
+        candidates = {
+            "utm_source": ("UTM Source", source),
+            "utm_medium": ("UTM Medium", metadata.get("utm_medium")),
+            "utm_campaign": ("UTM Campaign", metadata.get("utm_campaign")),
+        }
+        for fieldname, (link_doctype, value) in candidates.items():
+            value = (value or "").strip()[:100]
+            df = meta.get_field(fieldname)
+            if not value or not df or target_doc.get(fieldname):
+                continue
+            if df.fieldtype == "Link":
+                if df.options != link_doctype or not frappe.db.exists("DocType", link_doctype):
+                    continue
+                if not frappe.db.exists(link_doctype, value):
+                    frappe.get_doc({"doctype": link_doctype, "name": value}).insert(ignore_permissions=True)
+            target_doc.set(fieldname, value)
+        if meta.has_field("utm_content") and not target_doc.get("utm_content") and metadata.get("utm_content"):
+            target_doc.set("utm_content", str(metadata["utm_content"])[:140])
+        # A new record gets the visitor's language even over the DocType's
+        # default ("en" on Lead); an existing one keeps the language it has.
+        language = self._language()
+        if language and meta.has_field("language") and (is_new or not target_doc.get("language")):
+            target_doc.set("language", language)
+
+    def _sync_contact(self, submission_name: str, target_doc: Any, email: Any) -> str | None:
+        """A Lead submission also finds or creates the person's Contact (FB-23)."""
+        if self.form_doc.target_doctype != "Lead" or not email:
+            return None
+        if getattr(self, "contact_values", None) is None:
+            self.contact_values, self.contact_rules = {}, {}
+        contact = sync_lead_contact(
+            target_doc, str(email), self.contact_values, self.contact_rules, self._language()
+        )
+        if contact:
+            frappe.db.set_value("FP Form Submission", submission_name, "contact", contact, update_modified=False)
+        return contact
+
+    def _attach_files(self, submission_name: str, target_doc: Any) -> None:
+        """Uploaded files go to the submission and to the record it made (FB-17)."""
+        from forms_pro.services.uploads.form_files import attach_submitted_files
+
+        attach_submitted_files(self.form_id, self.fields, self.form_data, submission_name, target_doc)
+
+    def _after_submit(self, submission_name: str, target_doc: Any, contact: str | None, email: Any) -> None:
+        """Subscriptions (FB-28) and the internal notification (FB-27). Never fails the submission."""
+        from forms_pro.services.submissions.after_submit import notify_team, record_subscriptions
+
+        for step in (
+            lambda: record_subscriptions(self, submission_name, email),
+            lambda: notify_team(self, submission_name, target_doc, contact),
+        ):
+            try:
+                step()
+            except Exception:
+                # The record is saved; a refused subscription or a mail error
+                # must not show the visitor a failure.
+                frappe.clear_last_message()
+                frappe.log_error(title="Forms Pro: after-submit step failed", message=frappe.get_traceback())
 
     def _warn_about_duplicate_matches(self, adapter, match_field, existing) -> None:
         """Tell the form owner when more than one record shared the matching value."""
