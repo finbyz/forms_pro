@@ -46,6 +46,18 @@ def summary(form_name: str, start_date: str | None = None, end_date: str | None 
 
     # Drafts are unfinished, not unconverted, so they stay out of the rate.
     finished = success + failed
+    # FB-33/34: conversion is views to successful submissions. Views are only
+    # counted since view tracking was added; without any, the rate stays the
+    # older "successful of finished" figure and says so.
+    from forms_pro.api.v1.public.views import views_between
+
+    views = views_between(form_name, start_date, end_date)
+    if views:
+        conversion_rate = round(min(success / views * 100, 100), 1)
+        conversion_basis = "views"
+    else:
+        conversion_rate = round((success / finished * 100) if finished > 0 else 0, 1)
+        conversion_basis = "submissions"
     return {
         "total": total,
         "success": success,
@@ -53,7 +65,10 @@ def summary(form_name: str, start_date: str | None = None, end_date: str | None 
         "drafts": drafts,
         "created": created,
         "updated": updated,
-        "conversion_rate": round((success / finished * 100) if finished > 0 else 0, 1),
+        "views": views,
+        "conversion_rate": conversion_rate,
+        "conversion_basis": conversion_basis,
+        "completion_rate": round((success / finished * 100) if finished > 0 else 0, 1),
     }
 
 

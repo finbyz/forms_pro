@@ -152,11 +152,23 @@ const kpis = computed(() => {
       badge: null,
     },
     {
+      // FB-33/34: page views of the public form, counted once per visitor and hour.
+      label: "Views",
+      value: sum.views ?? 0,
+      icon: "eye",
+      iconBg: "bg-surface-blue-2 text-ink-blue-7",
+      context: sum.views ? "Public form page views" : "No views counted yet",
+      badge: null,
+    },
+    {
       label: "Conversion Rate",
       value: convRateDisplay,
       icon: "trending-up",
       iconBg: "bg-surface-amber-2 text-ink-amber-7",
-      context: "Submission completion rate",
+      context:
+        sum.conversion_basis === "views"
+          ? "Successful submissions per view"
+          : "Successful of finished submissions (no views counted yet)",
       badge: { theme: "amber", label: "Efficiency" },
       progressBar: typeof sum.conversion_rate === "number" ? Math.min(100, Math.max(0, sum.conversion_rate)) : 0,
     },
