@@ -131,6 +131,11 @@ after_install = "forms_pro.install.after_install"
 # 	"Event": "frappe.desk.doctype.event.event.has_permission",
 # }
 
+# Review H1: the Forms Pro User role has write on every FP Team; these limit it
+# to the user's own teams (admins change, members read).
+has_permission = {"FP Team": "forms_pro.utils.team_access.has_team_permission"}
+permission_query_conditions = {"FP Team": "forms_pro.utils.team_access.team_query_conditions"}
+
 # Document Events
 # ---------------
 # Hook on document methods and events

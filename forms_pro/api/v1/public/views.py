@@ -1,7 +1,7 @@
 """Public form views (FB-33, FB-34)."""
 
 import frappe
-from frappe.query_builder.functions import Sum
+from frappe.query_builder.functions import Min, Sum
 from frappe.utils import getdate, nowdate
 
 #: A visitor reloading the page counts once per form and hour.
@@ -46,3 +46,10 @@ def views_between(form_name: str, start_date=None, end_date=None) -> int:
         query = query.where(stat.view_date[getdate(start_date) : getdate(end_date)])
     total = query.run()
     return int((total[0][0] if total else 0) or 0)
+
+
+def first_view_date(form_name: str):
+    """The first day a view was counted for this form (views are only counted since FB-33)."""
+    stat = frappe.qb.DocType("FP Form View Stat")
+    first = frappe.qb.from_(stat).select(Min(stat.view_date)).where(stat.form == form_name).run()
+    return getdate(first[0][0]) if first and first[0][0] else None

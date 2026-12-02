@@ -74,8 +74,8 @@ def get_team_forms(team_id: str) -> list[GetTeamFormsResponseSchema]:
 def get_users_for_team_addition(team_id: str | None = None) -> list[dict]:
     """Active system users who are not yet members. Admins only."""
     if not team_id:
-        from forms_pro.utils.teams import get_current_team_id
-        team_id = get_current_team_id(frappe.session.user)
+        from forms_pro.utils.form_generator import default_team_id
+        team_id = default_team_id()
     if not team_id:
         return []
 
@@ -112,8 +112,8 @@ def get_teams_for_team_addition(team_id: str | None = None) -> list[dict]:
     email addresses of other organisations' members.
     """
     if not team_id:
-        from forms_pro.utils.teams import get_current_team_id
-        team_id = get_current_team_id(frappe.session.user)
+        from forms_pro.utils.form_generator import default_team_id
+        team_id = default_team_id()
     if not team_id:
         return []
 
@@ -262,8 +262,8 @@ def switch_team(team_id: str) -> None:
 def add_team_member(team_id: str | None = None, user_email: str | None = None, role: str = ROLE_MEMBER) -> None:
     """Add an existing Frappe user to the team. Admins only."""
     if not team_id:
-        from forms_pro.utils.teams import get_current_team_id
-        team_id = get_current_team_id(frappe.session.user)
+        from forms_pro.utils.form_generator import default_team_id
+        team_id = default_team_id()
     if not team_id:
         frappe.throw(_("Team ID is required"), frappe.ValidationError)
 
@@ -301,8 +301,8 @@ def add_team_to_team(
     target team. Shared members can read the form; editing is opt-in.
     """
     if not team_id:
-        from forms_pro.utils.teams import get_current_team_id
-        team_id = get_current_team_id(frappe.session.user)
+        from forms_pro.utils.form_generator import default_team_id
+        team_id = default_team_id()
     if not team_id:
         frappe.throw(_("Team ID is required"), frappe.ValidationError)
 

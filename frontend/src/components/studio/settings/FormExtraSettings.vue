@@ -10,7 +10,7 @@
 import { computed, ref, watch } from "vue";
 import { FormControl } from "frappe-ui";
 import { useEditForm } from "@/stores/editForm";
-import { LANGUAGE_NAMES, SUPPORTED_LANGUAGES, formLanguages, normaliseLang } from "@/utils/formI18n";
+import { LANGUAGE_NAMES, SUPPORTED_LANGUAGES, formLanguages, normaliseLang, type Lang } from "@/utils/formI18n";
 
 const editFormStore = useEditForm();
 const form = computed<any>(() => editFormStore.formResource?.doc || {});
@@ -45,7 +45,7 @@ const offered = computed(() => formLanguages(form.value));
 function setDefaultLanguage(code: string) {
     save("default_language", code);
 }
-function toggleLanguage(code: string, on: boolean) {
+function toggleLanguage(code: Lang, on: boolean) {
     const others = offered.value.filter((c) => c !== defaultLanguage.value && c !== code);
     if (on) others.push(code);
     save("languages", others.join("\n"));
@@ -66,7 +66,7 @@ const FORM_TEXTS = [
     { key: "success_title", label: "Thank-you title", type: "text" },
     { key: "success_description", label: "Thank-you text", type: "textarea" },
     { key: "consent_notice", label: "Consent notice", type: "textarea" },
-];
+] as const;
 function setText(lang: string, key: string, value: string) {
     const next = JSON.parse(JSON.stringify(translations.value));
     next[lang] = { ...(next[lang] || {}), [key]: value || undefined };

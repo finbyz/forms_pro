@@ -155,7 +155,8 @@
         {
             "fieldname": "allowed_embed_origins",
             "fieldtype": "Text",
-            "label": "Allowed Embed Origins (One per line)"
+            "label": "Allowed Embed Origins (One per line)",
+            "description": "Websites that may embed a public form in an iframe, for example megasol.ch. Leave empty to allow any website. Also editable from the form builder's Settings tab."
         }
     ],
     "index_web_pages_for_search": 1,

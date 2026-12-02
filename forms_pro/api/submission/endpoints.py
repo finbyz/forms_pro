@@ -13,7 +13,7 @@ from frappe.share import add_docshare
 from forms_pro.forms_pro.doctype.form.form import Form
 from forms_pro.forms_pro.doctype.form_field.form_field import _DISPLAY_ONLY_FIELDTYPES
 from forms_pro.utils.form_generator import SubmissionStatus
-from forms_pro.utils.permissions import require_permission
+from forms_pro.utils.permissions import require_answer_access, require_permission
 from forms_pro.api.v1.public.security import check_rate_limit, verify_captcha
 from forms_pro.services.submissions import listing
 
@@ -641,8 +641,11 @@ def get_submission_response(submission_id: str, doctype: str | None = None) -> d
     """
     submission = frappe.get_doc("FP Form Submission", submission_id)
 
-    team = frappe.db.get_value("Form", submission.form, "linked_team_id")
-    if not frappe.has_permission(doctype="FP Team", ptype="write", doc=team, user=frappe.session.user):
+    # Was "write on the form's FP Team", which every Forms Pro User passed for
+    # every team through the role (review H2).
+    from forms_pro.utils.permissions import can_read_answers
+
+    if not can_read_answers(submission.form):
         frappe.throw(
             _("You do not have permission to read this form's submissions."),
             frappe.PermissionError,
@@ -690,6 +693,7 @@ def get_submission(submission_doctype: str, submission_name: str) -> dict[str, A
 
 @frappe.whitelist()
 @require_permission("Form", "read", param="form_id")
+@require_answer_access(param="form_id")
 def get_all_submissions(form_id: str) -> list[UserSubmissionResponse]:
     """
     Get a form's most recent submissions.
@@ -710,6 +714,7 @@ def get_all_submissions(form_id: str) -> list[UserSubmissionResponse]:
 
 @frappe.whitelist()
 @require_permission("Form", "read", param="form_id")
+@require_answer_access(param="form_id")
 def list_submissions(
     form_id: str,
     filters=None,
@@ -922,7 +927,19 @@ def _answers_of(row) -> list[dict]:
     return answers
 
 
-@frappe.whitelist()
+def _form_writes_password_to(form: str, fieldname: str) -> bool:
+    """Whether a Password field of this form is stored in ``fieldname`` of its target."""
+    for row in frappe.get_all(
+        "Form Field",
+        filters={"parent": form, "parenttype": "Form", "fieldtype": "Password"},
+        fields=["fieldname", "target_field"],
+    ):
+        if (row.target_field or row.fieldname) == fieldname:
+            return True
+    return False
+
+
+@frappe.whitelist(methods=["POST"])
 def reveal_password_field(doctype: str, docname: str, fieldname: str) -> str:
     """
     Show the value a visitor typed into a Password field.
@@ -942,9 +959,26 @@ def reveal_password_field(doctype: str, docname: str, fieldname: str) -> str:
     if not frappe.has_permission(doctype, "read", docname):
         frappe.throw(_("You do not have read access to this document"), frappe.PermissionError)
 
-    field = frappe.get_meta(doctype).get_field(fieldname)
+    meta = frappe.get_meta(doctype)
+    field = meta.get_field(fieldname)
     if not field or field.fieldtype != "Password":
         frappe.throw(_("{0} is not a password field").format(fieldname), frappe.ValidationError)
+
+    # Review C1: this used to decrypt any Password field on any DocType for
+    # anyone with read on the record -- e.g. a Connected App's client secret.
+    # Only a value a visitor typed into a form may be shown, and only to someone
+    # who may read that form's answers.
+    from forms_pro.utils.permissions import can_read_answers
+
+    form = frappe.db.get_value(doctype, docname, "fp_linked_form") if meta.has_field("fp_linked_form") else None
+    if not (
+        form
+        and frappe.session.user != "Guest"
+        and frappe.get_cached_value("User", frappe.session.user, "user_type") == "System User"
+        and _form_writes_password_to(form, fieldname)
+        and can_read_answers(form)
+    ):
+        frappe.throw(_("This value can only be shown for a form's answer you may read."), frappe.PermissionError)
 
     from frappe.core.doctype.access_log.access_log import make_access_log
     from frappe.utils.password import get_decrypted_password

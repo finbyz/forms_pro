@@ -78,7 +78,10 @@ class FormsProFile(File):
 
             assert_guest_upload_allowed()
 
-        if is_form_upload(self) and self.file_name and not self.file_url:
+        # Only a visitor's upload, made while filling in a form, has no record
+        # yet. A file staff attach to an existing submission in the desk names
+        # that submission and keeps the Private flag it was given (review H9).
+        if is_form_upload(self) and self.file_name and not self.file_url and not self.attached_to_name:
             self.file_name = public_upload_name(self.file_name)
             # Private would be safer, but Frappe will not serve a private file
             # to a guest at all, and the visitor has to be able to see what

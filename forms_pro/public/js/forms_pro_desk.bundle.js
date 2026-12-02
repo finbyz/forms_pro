@@ -136,10 +136,13 @@
     for (const doctype of ["Lead", "Contact"]) {
         frappe.ui.form.on(doctype, "refresh", function (frm) {
             if (frm.is_new()) return;
+            const docname = frm.doc.name;
             frappe.call({
                 method: "forms_pro.api.submission.get_submission_summary",
-                args: { doctype: frm.doc.doctype, docname: frm.doc.name },
-                callback: (r) => render(frm, r && r.message),
+                args: { doctype: frm.doc.doctype, docname },
+                // The form object is reused for the next record: a late reply for
+                // the previous one must not land on this one (review M12).
+                callback: (r) => frm.doc.name === docname && render(frm, r && r.message),
             });
         });
     }
@@ -153,14 +156,15 @@
 //
 // The button goes on the toolbar rather than inside the field: Frappe re-renders
 // a control's wrapper whenever the form refreshes, which silently removed a
-// button appended there. It is offered for any saved record with a Password
-// field -- the endpoint checks read permission, so gating the UI as well only
-// hid it from people who were entitled to it.
+// button appended there. It is offered only on records a form created
+// (fp_linked_form); the endpoint also requires access to that form's answers.
 (function () {
     if (typeof frappe === "undefined") return;
 
     $(document).on("form-refresh", function (e, frm) {
         if (!frm || !frm.doc || frm.is_new()) return;
+        // Only records a form created; the server refuses everything else (review C1).
+        if (!frm.doc.fp_linked_form) return;
 
         var passwordFields = (frm.meta.fields || []).filter(function (df) {
             return df.fieldtype === "Password";

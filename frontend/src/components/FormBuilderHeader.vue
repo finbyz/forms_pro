@@ -26,10 +26,35 @@ const tabIndex = computed({
     set: (idx) => emit("update:activeTab", TABS[idx])
 });
 
+/**
+ * Inside the Desk "forms-pro-designer" page (Megasol Marketing) the editor runs in
+ * a same-origin iframe. Leaving the editor must then return to the Forms list of the
+ * sidebar it was opened from, not to the Forms Pro pages inside the frame.
+ * Returns true when the Desk handled the navigation.
+ */
+function leaveToDeskList(): boolean {
+    try {
+        if (window.parent === window) return false;
+        const parentFrappe = (window.parent as any).frappe;
+        const designer = parentFrappe?.container?.page?.forms_designer;
+        if (!parentFrappe || !designer) return false;
+        parentFrappe.set_route(designer.listHref || "/desk/List/Form/List");
+        return true;
+    } catch {
+        return false; // cross-origin or no Desk: stay inside Forms Pro
+    }
+}
+
 function goBack() {
+    if (leaveToDeskList()) return;
     const id = editFormStore.originalFormData?.name;
     if (id) router.replace({ name: "Manage Form", params: { id } });
     else router.replace({ name: "Dashboard" });
+}
+
+function goToFormsHome(name: "Dashboard" | "Home") {
+    if (leaveToDeskList()) return;
+    router.push({ name });
 }
 
 const isSaving = computed(() => editFormStore.isSaving);
@@ -170,7 +195,7 @@ async function archiveForm() {
             },
         }).submit();
         toast.warning("Form archived.");
-        router.push({ name: "Home" });
+        goToFormsHome("Home");
     } catch {
         toast.error("Archive failed.");
     } finally {
@@ -261,7 +286,7 @@ const moreDropdownOptions = computed(() => [
                 <button
                     class="flex items-center shrink-0 hover:bg-surface-gray-2 active:bg-surface-gray-3 transition-base rounded-4 px-2 py-1.5 focus-visible:outline-none focus-visible:focus-ring"
                     aria-label="All forms"
-                    @click="router.push({ name: 'Dashboard' })"
+                    @click="goToFormsHome('Dashboard')"
                 >
                     <Logo />
                 </button>

@@ -79,3 +79,40 @@ __all__ = [
     "require_member",
     "require_owner",
 ]
+
+
+_TEAM_READ_PTYPES = ("read", "select", "report", "print", "email", "export")
+
+
+def has_team_permission(doc, ptype: str | None = None, user: str | None = None, debug: bool = False) -> bool:
+    """Record-level rule for FP Team (hooks.has_permission), review H1.
+
+    The Forms Pro User role has write on every team, so through the REST API
+    any user could edit any team and make themselves its Admin. Members may
+    read their team; only its admins (and the owner) may change or delete it.
+    Membership is read from the stored team, never from the incoming edit.
+    """
+    user = user or frappe.session.user
+    if user == "Administrator" or "System Manager" in frappe.get_roles(user):
+        return True
+    if ptype == "create":
+        return True
+    name = doc if isinstance(doc, str) else getattr(doc, "name", None)
+    if not name or not frappe.db.exists("FP Team", name):
+        return True  # a new team: its creator becomes its admin
+    stored = frappe.get_doc("FP Team", name)
+    if (ptype or "read") in _TEAM_READ_PTYPES:
+        return stored.is_team_member(user)
+    return stored.is_admin(user)
+
+
+def team_query_conditions(user: str | None = None) -> str:
+    """List only the teams a user belongs to (hooks.permission_query_conditions)."""
+    user = user or frappe.session.user
+    if user == "Administrator" or "System Manager" in frappe.get_roles(user):
+        return ""
+    quoted = frappe.db.escape(user)
+    return (
+        f"(`tabFP Team`.owner = {quoted} or exists (select 1 from `tabFP Team Member` m "
+        f"where m.parent = `tabFP Team`.name and m.parenttype = 'FP Team' and m.user = {quoted}))"
+    )

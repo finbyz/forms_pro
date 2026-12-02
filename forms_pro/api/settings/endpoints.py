@@ -2,7 +2,7 @@ import frappe
 from frappe.utils import cint
 from frappe.core.doctype.navbar_settings.navbar_settings import get_app_logo
 
-from forms_pro.services.form_settings import public_watermark
+from forms_pro.services.form_settings import allowed_embed_origins, parse_embed_origins, public_watermark
 
 
 @frappe.whitelist()
@@ -23,6 +23,31 @@ def save_watermark_settings(enabled: int, label: str, url: str = "") -> dict:
     settings.save()
     frappe.clear_document_cache("Forms Pro Settings", "Forms Pro Settings")
     return get_watermark_settings()
+
+
+@frappe.whitelist()
+def get_allowed_embed_origins() -> dict:
+    """The websites a public form may be embedded on (FB-03), for the Settings UI."""
+    return {
+        "origins": allowed_embed_origins(),
+        "can_manage": bool(frappe.has_permission("Forms Pro Settings", "write")),
+    }
+
+
+@frappe.whitelist(methods=["POST"])
+def save_allowed_embed_origins(origins: list[str]) -> dict:
+    """Replace the whole list. Each entry goes through the same check as a
+    direct desk edit (parse_embed_origins), so this adds a UI, not a looser rule.
+    """
+    frappe.has_permission("Forms Pro Settings", "write", throw=True)
+    origins = [str(origin or "").strip() for origin in (origins or [])]
+    cleaned = parse_embed_origins("\n".join(origins))
+
+    settings = frappe.get_doc("Forms Pro Settings")
+    settings.allowed_embed_origins = "\n".join(cleaned)
+    settings.save()
+    frappe.clear_document_cache("Forms Pro Settings", "Forms Pro Settings")
+    return get_allowed_embed_origins()
 
 
 @frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method

@@ -7,6 +7,8 @@ export interface TrackingMetadata {
   utm_term?: string;
   utm_content?: string;
   gclid?: string;
+  /** FB-22: the language the form was shown in. */
+  language?: string;
 }
 
 export interface TrackingSourceInput {

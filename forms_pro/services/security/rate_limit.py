@@ -43,3 +43,17 @@ def for_link_search(route: str) -> bool:
 
 def for_upload(form_id: str) -> bool:
     return check(f"upload:{form_id}", max_requests=30, window_seconds=60)
+
+def spend(identifier: str, amount: int, budget: int, window_seconds: int = 3600) -> bool:
+    """Add ``amount`` to a budget counter (e.g. bytes); True while the total stays within ``budget``.
+
+    Same atomic INCR + EXPIRE pattern as ``check``, and it fails open on Redis errors.
+    """
+    cache_key = frappe.cache.make_key(f"{RATE_LIMIT_KEY}:{identifier}")
+    try:
+        total = frappe.cache.incrby(cache_key, int(amount))
+        if int(total) == int(amount):
+            frappe.cache.expire(cache_key, window_seconds)
+        return int(total) <= budget
+    except Exception:
+        return True

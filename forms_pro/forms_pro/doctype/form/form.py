@@ -104,13 +104,28 @@ class Form(Document):
         return users_shared_with
 
     def generate_initial_route(self) -> str:
-        return "forms_pro_" + frappe.utils.random_string(8)
+        """FB-04: a readable route from the title ("Offerte anfragen" -> "offerte-anfragen").
+
+        A taken route gets "-2", "-3", ...; a title with no usable letters falls back
+        to the old random route. The route can still be changed in Settings.
+        """
+        import re
+        import unicodedata
+
+        title = unicodedata.normalize("NFKD", self.title or "").encode("ascii", "ignore").decode()
+        slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:60].strip("-")
+        if not slug:
+            return "forms_pro_" + frappe.utils.random_string(8)
+        route, n = slug, 2
+        while frappe.db.exists("Form", {"route": route}):
+            route, n = f"{slug}-{n}", n + 1
+        return route
 
     def before_insert(self) -> None:
         self.is_published = False
-        self.route = self.generate_initial_route()
         if not self.title:
             self.title = "Untitled Form"
+        self.route = self.generate_initial_route()
 
     # DocTypes generated for a form live in this module; everything else
     # (Contact, Lead, ...) belongs to the app and must never be rewritten here.
@@ -124,7 +139,39 @@ class Form(Document):
         )
         return module == self.OWNED_MODULE and bool(custom) and not istable
 
+    def validate_target_doctype(self) -> None:
+        """Review H4: saving a form adds Custom Fields to its target DocType.
+
+        So the target is checked when it is chosen, not only at publish and
+        submit: never a restricted DocType (User, DocType, ...). And a form may
+        only add fields to a DocType it does not own if its author may create
+        Custom Fields -- a Forms Pro User cannot reshape Employee by pointing a
+        form at it. A DocType already set up for forms (it has the tracking
+        fields, as Lead has) needs no new fields, so pointing at it is fine.
+        """
+        from forms_pro.services.publishing.restrictions import assert_target_allowed
+
+        assert_target_allowed(self.target_doctype)
+        if self.owns_target_doctype():
+            return
+        meta = frappe.get_meta(self.target_doctype)
+        tracking = ("fp_linked_form", "fp_submission_status", "fp_form_link", "fp_submission_link")
+        needs_fields = self.get("create_target_fields") or not all(meta.has_field(f) for f in tracking)
+        if needs_fields and not frappe.has_permission("Custom Field", ptype="create"):
+            frappe.throw(
+                _("{0} is not set up for forms yet. Ask a System Manager to create the first form for it.").format(
+                    _(self.target_doctype)
+                ),
+                frappe.PermissionError,
+            )
+
     def on_update(self) -> None:
+        from forms_pro.services.publishing.restrictions import target_problem
+
+        if target_problem(self.target_doctype):
+            # An older form pointed at a restricted DocType: never change that
+            # DocType's schema from here (review H4).
+            return
         if self.target_doctype:
             # Traceability plumbing: without these the desk cannot link a record
             # back to its submission and export finds nothing.
@@ -324,6 +371,12 @@ class Form(Document):
         if self.target_doctype:
             if not frappe.db.exists("DocType", self.target_doctype):
                 frappe.throw(_("Target DocType {0} does not exist").format(self.target_doctype))
+            if (
+                self.is_new()
+                or self.has_value_changed("target_doctype")
+                or (self.get("create_target_fields") and self.has_value_changed("create_target_fields"))
+            ):
+                self.validate_target_doctype()
         
         if self.route:
             filters = {"route": self.route, "name": ["!=", self.name]}

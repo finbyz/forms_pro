@@ -367,6 +367,12 @@ def get_form_for_view(form_id: str) -> dict:
         recent_submissions = []
 
     latest_submission_date = recent_submissions[0]["creation"] if recent_submissions else None
+    # Who submitted and which record it made are answers too; a read-only
+    # viewer (e.g. a Sales User) keeps the counts but not the list.
+    from forms_pro.utils.permissions import can_read_answers
+
+    if not can_read_answers(form_id):
+        recent_submissions = []
 
     form_data["overview_stats"] = {
         "total_submissions": total_submissions,

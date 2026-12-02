@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import frappe
+from frappe.utils import getdate
 
 
 @frappe.whitelist()
@@ -20,7 +21,7 @@ def summary(form_name: str, start_date: str | None = None, end_date: str | None 
     submissions = frappe.get_all(
         "FP Form Submission",
         filters=filters,
-        fields=["status", "operation"],
+        fields=["status", "operation", "submitted_at"],
         order_by="submitted_at desc",
     )
 
@@ -49,11 +50,19 @@ def summary(form_name: str, start_date: str | None = None, end_date: str | None 
     # FB-33/34: conversion is views to successful submissions. Views are only
     # counted since view tracking was added; without any, the rate stays the
     # older "successful of finished" figure and says so.
-    from forms_pro.api.v1.public.views import views_between
+    from forms_pro.api.v1.public.views import first_view_date, views_between
 
     views = views_between(form_name, start_date, end_date)
     if views:
-        conversion_rate = round(min(success / views * 100, 100), 1)
+        # Only successes since this form's first counted view: a range that
+        # starts before view tracking would otherwise divide old successes by
+        # new views (e.g. 40 / 10, shown as 100% by the cap).
+        first_view = first_view_date(form_name)
+        converted = sum(
+            1 for s in submissions
+            if s.status == "Success" and s.submitted_at and getdate(s.submitted_at) >= first_view
+        )
+        conversion_rate = round(min(converted / views * 100, 100), 1)
         conversion_basis = "views"
     else:
         conversion_rate = round((success / finished * 100) if finished > 0 else 0, 1)

@@ -26,6 +26,7 @@ import zipfile
 
 import frappe
 from frappe import _
+from frappe.query_builder.functions import Sum
 from frappe.utils import add_to_date, now_datetime
 
 from forms_pro.services.field_settings import file_urls, upload_rules
@@ -34,6 +35,10 @@ from forms_pro.services.field_settings import file_urls, upload_rules
 PENDING_DOCTYPE = "Form"
 #: Abandoned uploads older than this are deleted.
 ABANDONED_AFTER_HOURS = 72
+#: Review M4: bytes one visitor (IP) may upload per hour across all forms, and
+#: the total that may wait for a submit on the whole site.
+UPLOAD_BYTES_PER_IP_PER_HOUR = 500 * 1024 * 1024
+MAX_PENDING_BYTES = 5 * 1024 * 1024 * 1024
 
 #: Never accepted, whatever a form allows, and refused inside a ZIP too.
 BLOCKED_EXTENSIONS = {
@@ -153,6 +158,7 @@ def save_upload(form, fieldname: str, field, file_name: str, content: bytes):
 
     rules = upload_rules(field)
     check_file(file_name, content, rules)
+    check_upload_budget(len(content))
     file_doc = frappe.get_doc(
         {
             "doctype": "File",
@@ -168,6 +174,35 @@ def save_upload(form, fieldname: str, field, file_name: str, content: bytes):
     file_doc.flags.ignore_permissions = True
     file_doc.insert(ignore_permissions=True)
     return file_doc
+
+
+def check_upload_budget(size: int) -> None:
+    """Refuse an upload that would let one visitor, or all of them, fill the disk (review M4).
+
+    The per-request limit is not enough on its own: 30 uploads a minute of up
+    to 25 MB each, kept for 72 hours before the clean-up, is a lot of disk.
+    """
+    from forms_pro.services.security.rate_limit import spend
+
+    ip = getattr(frappe.local, "request_ip", None) or "unknown"
+    if not spend(f"upload_bytes:{ip}", size, UPLOAD_BYTES_PER_IP_PER_HOUR, window_seconds=3600):
+        frappe.throw(_("You have uploaded too much in the last hour. Please try again later."), frappe.PermissionError)
+
+    file = frappe.qb.DocType("File")
+    pending = (
+        frappe.qb.from_(file)
+        .select(Sum(file.file_size))
+        .where(
+            (file.attached_to_doctype == PENDING_DOCTYPE)
+            & file.attached_to_field.isnotnull()
+            & (file.is_private == 1)
+            & (file.folder == "Home/Attachments")
+        )
+        .run()
+    )
+    if int((pending[0][0] if pending else 0) or 0) + size > MAX_PENDING_BYTES:
+        frappe.log_error(title="Forms Pro: pending upload space is full", message=f"Refused {size} bytes")
+        frappe.throw(_("Uploads are not possible right now. Please try again later."), frappe.PermissionError)
 
 
 def pending_files(form_name: str, fieldname: str, urls: list[str]) -> list[str]:
@@ -221,7 +256,17 @@ def attach_submitted_files(form_name: str, fields, form_data: dict, submission: 
                 {"attached_to_doctype": "FP Form Submission", "attached_to_name": submission},
                 update_modified=False,
             )
-            if target_doc is not None:
+            already_there = target_doc is not None and frappe.db.exists(
+                "File",
+                {
+                    "file_url": row.file_url,
+                    "attached_to_doctype": target_doc.doctype,
+                    "attached_to_name": target_doc.name,
+                },
+            )
+            # Review M8: when the record has an Attach column, Frappe's own
+            # on_update hook already attached this file; a twin would list it twice.
+            if target_doc is not None and not already_there:
                 copy = frappe.get_doc("File", row.name)
                 twin = frappe.copy_doc(copy)
                 twin.update(
@@ -240,7 +285,7 @@ def attach_submitted_files(form_name: str, fields, form_data: dict, submission: 
 def delete_abandoned_uploads() -> None:
     """Daily: remove visitor uploads that were never submitted (FB-30)."""
     cutoff = add_to_date(now_datetime(), hours=-ABANDONED_AFTER_HOURS)
-    for name in frappe.get_all(
+    candidates = frappe.get_all(
         "File",
         # Only visitor uploads: private, in Attachments, attached to a form field.
         filters={
@@ -251,9 +296,20 @@ def delete_abandoned_uploads() -> None:
             "creation": ["<", cutoff],
             "is_folder": 0,
         },
-        pluck="name",
+        fields=["name", "file_url", "attached_to_name"],
         limit=5000,
-    ):
+    )
+    # Review M6: a saved draft keeps its files until it is submitted.
+    draft_payloads: dict[str, str] = {}
+    for form in {row.attached_to_name for row in candidates}:
+        payloads = frappe.get_all(
+            "FP Form Submission", filters={"form": form, "status": "Processing"}, pluck="payload"
+        )
+        draft_payloads[form] = "\n".join(p or "" for p in payloads)
+    for row in candidates:
+        if row.file_url and row.file_url in draft_payloads.get(row.attached_to_name, ""):
+            continue
+        name = row.name
         try:
             frappe.delete_doc("File", name, ignore_permissions=True, force=True)
         except Exception:

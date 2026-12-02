@@ -67,13 +67,20 @@ def record_subscriptions(processor, submission_name: str, email: Any) -> list[st
     if language and language not in languages():
         language = None
     source = _("Form: {0}").format(processor.form_doc.title or processor.form_id)[:140]
+    # Review H6: a public form lets anyone type any address. Unless the person is
+    # signed in and subscribes their own address, every mailing type needs the
+    # double opt-in, as on finbyzreach's own sign-up page.
+    user = frappe.session.user
+    own_address = user != "Guest" and (frappe.db.get_value("User", user, "email") or "").strip().lower() == email
     batch: list[tuple[str, str]] = []
     results = []
     for topic in topics:
         if not frappe.db.exists("Subscription Topic", {"name": topic, "disabled": 0}):
             continue
         results.append(
-            request_subscription(email, topic, source, language=language, confirmation_batch=batch)
+            request_subscription(
+                email, topic, source, language=language, confirmation_batch=batch, unverified=not own_address
+            )
         )
     if batch:
         # One confirmation e-mail for every type that needs it.

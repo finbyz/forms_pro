@@ -3,11 +3,12 @@ from frappe import _
 from frappe.share import add_docshare
 
 from forms_pro.services.submissions import listing
-from forms_pro.utils.permissions import require_permission
+from forms_pro.utils.permissions import require_answer_access, require_permission
 
 
 @frappe.whitelist()
 @require_permission("Form", "read", param="form_name")
+@require_answer_access(param="form_name")
 def get_submissions(
     form_name,
     limit=listing.DEFAULT_PAGE_LENGTH,
@@ -95,6 +96,11 @@ def duplicate_form(form_name):
     new_doc.is_published = 0
     new_doc.active_version = None
     new_doc.route = ""  # before_insert gives the copy its own route
+    if source.owns_target_doctype():
+        # A form that owns its DocType rewrites that DocType's columns on every
+        # save. Sharing it would let the copy's author change the original's
+        # records, so the copy gets a DocType of its own (review M2).
+        new_doc.target_doctype = _new_owned_doctype(new_doc.title, source.linked_team_id)
     new_doc.insert(ignore_permissions=True)
     # The person who made the copy must be able to open it, as with a new form.
     add_docshare(
@@ -104,6 +110,24 @@ def duplicate_form(form_name):
     frappe.db.commit()
 
     return {"name": new_doc.name, "title": new_doc.title}
+
+
+def _new_owned_doctype(title: str, team_id: str | None) -> str:
+    """Create an empty "User Forms" DocType for a copied form, named after its title."""
+    import re
+
+    from forms_pro.utils.form_generator import FormGenerator
+
+    # DocType names allow letters, digits, spaces, "_" and "-" and start with a letter.
+    base = " ".join(re.sub(r"[^\w -]+", " ", title or "").split())[:55].strip()
+    if not base or not base[0].isalpha():
+        base = f"Form {base}".strip()
+    name, n = base, 2
+    while frappe.db.exists("DocType", name):
+        name, n = f"{base} {n}", n + 1
+    generator = FormGenerator(team_id=team_id, form_name=name)
+    generator._initialize_doctype()
+    return generator.doctype.name
 
 
 @frappe.whitelist(methods=["POST"])

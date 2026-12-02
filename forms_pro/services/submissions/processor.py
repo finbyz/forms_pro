@@ -6,6 +6,7 @@ through the TargetAdapter interface.
 from __future__ import annotations
 
 import json
+import re
 from contextlib import nullcontext
 from typing import Any
 
@@ -31,6 +32,22 @@ from forms_pro.services.publishing.compiler import FormCompiler
 from forms_pro.services.publishing.published_fields import published_fields, resolve_version
 
 #: Records in these states are finished with: a public form may not reopen them.
+#: Visitor-supplied UTM values that may become a new UTM Source / Medium / Campaign.
+_UTM_VALUE = re.compile(r"[\w][\w .\-]{0,99}")
+
+def _is_blank_choice(value: Any) -> bool:
+    """True for an unanswered multi-value question: None, "", [] or a JSON "[]"."""
+    if isinstance(value, str):
+        text = value.strip()
+        if not text:
+            return True
+        try:
+            value = json.loads(text)
+        except ValueError:
+            return False
+    return value in (None, [], ())
+
+
 PROTECTED_STATUSES = {
     "Lead": ("Converted", "Do Not Contact", "Lost Quotation"),
 }
@@ -131,15 +148,21 @@ class SubmissionProcessor:
                         target_doc.flags.ignore_mandatory = True
                     target_doc = adapter.persist(target_doc, "Update Existing" if existing is not None else "Create New")
 
+                visitor_email = self._visitor_email(target_doc, match_value)
+                # Inside the lock, so the Contact and the files commit together with
+                # the record: a failing Contact hook then rolls the Lead back too
+                # instead of leaving it half-linked, and a second submission with the
+                # same address waits and finds this Contact instead of adding another.
+                # A closed Lead is left alone, its Contact included.
+                contact = None if locked else self._sync_contact(submission.name, target_doc, visitor_email)
+                self._attach_files(submission.name, target_doc)
+
             self._update_target_ref(submission.name, target_doc.name, operation)
-            # A closed Lead is left alone, its Contact included.
-            contact = None if locked else self._sync_contact(submission.name, target_doc, match_value)
-            self._attach_files(submission.name, target_doc)
             self._update_processing_status(submission.name, "Completed")
             self._mark_success(submission.name, mapped_data)
 
             self._share_documents(submission.name, target_doc if existing is None else None)
-            self._after_submit(submission.name, target_doc, contact, match_value)
+            self._after_submit(submission.name, target_doc, contact, visitor_email)
             self._notify_submitted(submission.name, target_doc, operation)
 
             return {
@@ -233,11 +256,13 @@ class SubmissionProcessor:
         """
         What a public submission may write to a record that already exists.
 
-        Only empty scalar fields are filled. Multi-value choices can be added.
-        Values the form's builder fixed (Constant,
-        hidden, read-only) are skipped, since the record's owner may have set
-        them differently on purpose, and anyone who knows an email address could
-        otherwise rewrite that record.
+        By default only empty scalar fields are filled and multi-value choices
+        are added. A field whose author chose "Always overwrite" (FB-23) is
+        replaced -- by anyone who submits with that e-mail address, since the
+        address is not verified; keep that rule for fields where this is
+        acceptable. Values the form's builder fixed (Constant, hidden,
+        read-only) are always skipped, since the record's owner may have set
+        them differently on purpose.
         """
         values = {}
         rules = getattr(self, "update_rules", {})
@@ -247,6 +272,10 @@ class SubmissionProcessor:
             rule = rules.get(key)
             is_empty = existing.get(key) in (None, "", [], ())
             if key in getattr(self, "multiselect_targets", ()):
+                # A question left blank changes nothing: under "Always overwrite"
+                # it used to clear the record's rows and add none back.
+                if _is_blank_choice(value):
+                    continue
                 # "Add" (the default) appends; "Fill if empty" only fills an empty list.
                 if rule != UPDATE_FILL_EMPTY or is_empty:
                     values[key] = value
@@ -409,6 +438,24 @@ class SubmissionProcessor:
                     return value
         return None
 
+    def _visitor_email(self, target_doc: Any = None, match_value: Any = None) -> str | None:
+        """The visitor's e-mail address, for the Contact and the opt-ins.
+
+        Not simply the match value: a form for another DocType may match on
+        nothing (Create New) or on a phone number, which used to drop the
+        opt-ins or pass a phone number as the address.
+        """
+        candidates = (
+            getattr(target_doc, "email_id", None),
+            self._submitted_email(),
+            match_value,
+        )
+        for candidate in candidates:
+            value = str(candidate or "").strip().lower()
+            if value and frappe.utils.validate_email_address(value):
+                return value
+        return None
+
     def _language(self) -> str | None:
         language = (getattr(self, "metadata", None) or {}).get("language") or ""
         language = str(language).strip().lower()
@@ -446,7 +493,14 @@ class SubmissionProcessor:
                 if df.options != link_doctype or not frappe.db.exists("DocType", link_doctype):
                     continue
                 if not frappe.db.exists(link_doctype, value):
-                    frappe.get_doc({"doctype": link_doctype, "name": value}).insert(ignore_permissions=True)
+                    # The value comes from the visitor's URL: only plain names
+                    # ("google", "bipv-2026", "solarcolor.ch") become new records,
+                    # and a parallel submission creating the same one is no error.
+                    if not _UTM_VALUE.fullmatch(value):
+                        continue
+                    frappe.get_doc({"doctype": link_doctype, "name": value}).insert(
+                        ignore_permissions=True, ignore_if_duplicate=True
+                    )
             target_doc.set(fieldname, value)
         if meta.has_field("utm_content") and not target_doc.get("utm_content") and metadata.get("utm_content"):
             target_doc.set("utm_content", str(metadata["utm_content"])[:140])

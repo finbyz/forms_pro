@@ -4,6 +4,7 @@ import { Button, FormControl, Tooltip } from "frappe-ui";
 import { useManageForm } from "@/stores/form/manageForm";
 import { useClipboard } from "@vueuse/core";
 import { toast } from "vue-sonner";
+import EmbedOriginsSettings from "./EmbedOriginsSettings.vue";
 
 const props = defineProps<{
     formRoute?: string | null;
@@ -203,6 +204,11 @@ function handleCopyEmbed() {
                 <pre class="p-3.5 bg-surface-gray-2 border border-outline-gray-2 rounded-6 font-mono text-xs text-ink-gray-9 overflow-x-auto whitespace-pre"><code>{{ embedCode }}</code></pre>
             </div>
         </div>
+
+        <!-- FB-03: which websites may show this (and every other) form in an
+             iframe. A site-wide setting, not per-form, so it lives here rather
+             than duplicated under every form's own controls above. -->
+        <EmbedOriginsSettings />
 
         <!-- QR Code Sharing -->
         <div class="bg-surface-base border border-outline-gray-1 rounded-8 p-5 flex flex-col sm:flex-row items-center justify-between gap-6">

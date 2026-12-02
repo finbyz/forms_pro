@@ -38,8 +38,12 @@ def get_theme(theme_name):
 
 
 @frappe.whitelist(methods=["POST"])
-def save_theme(theme_name: str, theme_json, is_default: int = 0):
-    """Create or update a theme by name from the Design tab's tokens."""
+def save_theme(theme_name: str, theme_json, is_default: int | None = None):
+    """Create or update a theme by name from the Design tab's tokens.
+
+    ``is_default`` left out keeps the theme's current flag: saving over the
+    default theme used to clear it, so new forms quietly lost their theme.
+    """
     theme_name = (theme_name or "").strip()
     if not theme_name:
         frappe.throw(_("Enter a theme name."))
@@ -56,7 +60,8 @@ def save_theme(theme_name: str, theme_json, is_default: int = 0):
     doc.font_family = tokens.get("fontFamily") or doc.font_family or "Inter"
     doc.primary_color = tokens.get("primaryColor") or doc.primary_color
     doc.background_color = tokens.get("backgroundColor") or doc.background_color
-    doc.is_default = 1 if frappe.utils.cint(is_default) else 0
+    if is_default is not None:
+        doc.is_default = 1 if frappe.utils.cint(is_default) else 0
     doc.save()
     if doc.is_default:
         _clear_other_defaults(doc.name)
