@@ -17,6 +17,7 @@ class GetTeamFormsResponseSchema(BaseModel):
     description: str | None = Field(default="", description="Description of the form")
     route: str | None = Field(default="", description="Route of the form")
     is_published: bool = Field(description="Whether the form is published")
+    status: str | None = Field(default="Draft", description="Draft, Published or Archived (FB-08)")
     creation: datetime = Field(description="Creation date of the form")
     modified: datetime = Field(description="Modification date of the form")
     linked_team_id: str = Field(description="Team ID of the form")
@@ -160,6 +161,7 @@ def get_team_forms(team_id: str) -> list[GetTeamFormsResponseSchema]:
             "description",
             "route",
             "is_published",
+            "status",
             "creation",
             "modified",
             "linked_team_id",

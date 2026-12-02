@@ -9,6 +9,13 @@ const props = defineProps<{ form: Record<string, any> }>();
 const router = useRouter();
 
 const isPublished = computed(() => !!props.form.is_published);
+/** FB-08: an archived form says so; it is not a draft. */
+const status = computed(() =>
+    props.form.status === "Archived" ? "Archived" : isPublished.value ? "Published" : "Draft"
+);
+const statusTheme = computed(() =>
+    status.value === "Archived" ? "orange" : status.value === "Published" ? "green" : "gray"
+);
 const submissionCount = computed<number>(() => props.form.submission_count ?? 0);
 
 const publicUrl = computed(() =>
@@ -86,8 +93,8 @@ async function copyLink() {
                 </h3>
                 <Badge
                     class="shrink-0"
-                    :label="isPublished ? 'Published' : 'Draft'"
-                    :theme="isPublished ? 'green' : 'gray'"
+                    :label="status"
+                    :theme="statusTheme"
                 />
             </div>
 

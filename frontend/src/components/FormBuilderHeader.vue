@@ -6,6 +6,7 @@ import { computed, ref, onMounted, onBeforeUnmount } from "vue";
 import { toast } from "vue-sonner";
 import Logo from "@/assets/Logo.vue";
 import PreviewDialog from "@/components/builder/PreviewDialog.vue";
+import { formLanguages, LANGUAGE_NAMES } from "@/utils/formI18n";
 
 const router = useRouter();
 const editFormStore = useEditForm();
@@ -177,6 +178,41 @@ async function archiveForm() {
     }
 }
 
+const isArchived = computed(() => editFormStore.originalFormData?.status === "Archived");
+
+/** FB-08: an archived form comes back as a Draft; publish it to reopen it. */
+async function restoreForm() {
+    const name = editFormStore.originalFormData?.name;
+    if (!name) return;
+    try {
+        await createResource({
+            url: "forms_pro.api.v1.builder.data.restore_form",
+            method: "POST",
+            makeParams() {
+                return { form_name: name };
+            },
+        }).submit();
+        await (editFormStore as any).formResource?.reload?.();
+        toast.success("Form restored as a draft. Publish it to accept answers again.");
+    } catch {
+        toast.error("Restore failed.");
+    }
+}
+
+/**
+ * FB-22: the language being edited. The form's own language edits the form;
+ * any other language edits that language's translations (field panel and
+ * Settings > Languages).
+ */
+const editLanguages = computed(() => formLanguages(editFormStore.formData as any));
+const languageOptions = computed(() =>
+    editLanguages.value.map((code, index) => ({
+        label: `${code.toUpperCase()}${index === 0 ? " (form)" : ""}`,
+        title: LANGUAGE_NAMES[code],
+        value: index === 0 ? "" : code,
+    }))
+);
+
 // Unpublish lives here rather than in the header: it is rare and destructive,
 // and sitting next to Publish it was mostly a chance to hit the wrong one.
 const moreDropdownOptions = computed(() => [
@@ -191,12 +227,9 @@ const moreDropdownOptions = computed(() => [
     ...(isPublished.value
         ? [{ label: "Unpublish", icon: "cloud-off", theme: "red", onClick: onUnpublish }]
         : []),
-    {
-        label: "Archive",
-        icon: "archive",
-        theme: "red",
-        onClick: archiveForm,
-    },
+    isArchived.value
+        ? { label: "Restore", icon: "rotate-ccw", onClick: restoreForm }
+        : { label: "Archive", icon: "archive", theme: "red", onClick: archiveForm },
 ]);
 </script>
 
@@ -289,6 +322,23 @@ const moreDropdownOptions = computed(() => [
 
             <!-- Right side actions -->
             <div class="flex flex-1 basis-0 items-center justify-end gap-2 min-w-0">
+                <span
+                    v-if="isArchived"
+                    class="text-xs font-medium px-2 py-0.5 rounded bg-surface-amber-2 text-ink-amber-8"
+                    data-testid="archived-badge"
+                >Archived</span>
+                <select
+                    v-if="languageOptions.length > 1"
+                    v-model="editFormStore.editLanguage"
+                    class="h-8 py-0 pl-2 pr-7 text-sm leading-tight rounded border border-outline-gray-2 bg-surface-white"
+                    aria-label="Language being edited"
+                    title="Language being edited"
+                    data-testid="editor-language"
+                >
+                    <option v-for="opt in languageOptions" :key="opt.value" :value="opt.value" :title="opt.title">
+                        {{ opt.label }}
+                    </option>
+                </select>
                 <Tooltip text="Preview" placement="bottom">
                     <Button variant="ghost" size="sm" icon="play" @click="showPreview = true" />
                 </Tooltip>
