@@ -6,6 +6,8 @@ import { computed } from "vue";
 import { shouldFieldBeVisible, shouldFieldBeRequired } from "@/utils/conditionals";
 import { useGroupedRows } from "@/composables/useGroupedRows";
 import type { FormField } from "@/types/formfield";
+import { t } from "@/utils/formI18n";
+import { escapeHtml } from "@/utils/escapeHtml";
 
 const store = useSubmissionForm();
 
@@ -38,6 +40,26 @@ function rowKey(row: FormField[][], rIdx: number) {
 function colKey(col: FormField[], cIdx: number) {
     return `c-${col[0]?.column_index ?? cIdx}`;
 }
+
+const lang = computed(() => store.language);
+
+/**
+ * FB-28: "By submitting this form you accept our terms and privacy policy",
+ * above the Submit button, with links from Forms Pro Settings. The form's own
+ * text wins; {terms} and {privacy} become the links.
+ */
+const consentNotice = computed(() => {
+    const data = store.formResource?.data;
+    if (!data?.show_consent_notice) return "";
+    const text = String(data.consent_notice || data.default_consent_notice || t(lang.value, "consent_notice"));
+    const link = (url: string, label: string) =>
+        /^https?:\/\//i.test(url)
+            ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="underline">${escapeHtml(label)}</a>`
+            : escapeHtml(label);
+    return escapeHtml(text)
+        .replace("{terms}", link(String(data.terms_url || ""), t(lang.value, "terms")))
+        .replace("{privacy}", link(String(data.privacy_url || ""), t(lang.value, "privacy")));
+});
 </script>
 <template>
     <div v-if="store.isLoading">
@@ -72,6 +94,7 @@ function colKey(col: FormField[], cIdx: number) {
                                             ),
                                         }"
                                         :inEditMode="false"
+                                        :error="store.fieldErrors[field.fieldname] || ''"
                                     />
                                 </div>
                             </template>
@@ -81,10 +104,17 @@ function colKey(col: FormField[], cIdx: number) {
             </template>
         </div>
 
-        <div v-if="store.errors.length > 0">
+        <!-- Only messages that belong to no field; the rest sit at their field (FB-19). -->
+        <div v-if="store.generalErrors.length > 0">
             <hr class="mt-4" />
-            <ErrorMessage :message="store.errors.join('\n')" class="mt-4" />
+            <ErrorMessage :message="store.generalErrors.join('\n')" class="mt-4" />
         </div>
+
+        <p
+            v-if="consentNotice && store.isLastStep"
+            class="fp-consent-notice text-sm text-ink-gray-6 mt-4"
+            v-html="consentNotice"
+        />
 
         <!-- Footer: progress pills left, buttons right -->
         <div class="flex items-center justify-between mt-4">
@@ -106,7 +136,7 @@ function colKey(col: FormField[], cIdx: number) {
             <slot name="actions">
                 <div class="flex flex-wrap items-center justify-end gap-2">
                     <Button v-if="store.isMultiStep && !store.isFirstStep" @click="store.prevStep">
-                        Back
+                        {{ t(lang, "back") }}
                     </Button>
                     <Button
                         v-if="store.allowIncompleteForms && store.isLastStep"
@@ -114,7 +144,7 @@ function colKey(col: FormField[], cIdx: number) {
                         :loading="store.isLoading || store.isSubmitting"
                         :disabled="store.isSubmitting"
                     >
-                        Save as draft
+                        {{ t(lang, "save_draft") }}
                     </Button>
                     <Button
                         v-if="!store.isLastStep"
@@ -125,7 +155,7 @@ function colKey(col: FormField[], cIdx: number) {
                         :disabled="store.isSubmitting"
                     >
                         <span class="flex items-center gap-1.5">
-                            Next
+                            {{ t(lang, "next") }}
                             <lucide-arrow-right class="w-3 h-3" aria-hidden="true" />
                         </span>
                     </Button>
@@ -137,7 +167,7 @@ function colKey(col: FormField[], cIdx: number) {
                         :loading="store.isLoading || store.isSubmitting"
                         :disabled="store.isSubmitting"
                     >
-                        Submit
+                        {{ t(lang, "submit") }}
                     </Button>
                 </div>
             </slot>

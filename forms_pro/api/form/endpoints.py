@@ -12,6 +12,10 @@ from forms_pro.utils.permissions import require_permission
 from .schema import FormSharedWithResponse
 
 
+class FormArchivedError(frappe.DoesNotExistError):
+    """A visitor opened an archived form (FB-08); the page shows a short notice."""
+
+
 @frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
 def is_login_required(route: str) -> bool:
     """
@@ -52,7 +56,11 @@ def get_form_by_route(route: str) -> dict:
     # Answering exactly as for a route that never existed also avoids telling
     # anyone the form is there at all.
     is_published, status = frappe.db.get_value("Form", form_id, ["is_published", "status"])
-    if not is_published or status == "Archived":
+    if status == "Archived":
+        # FB-08: a link to a withdrawn form says so in one line, instead of
+        # claiming the address is wrong. Nothing else about the form is sent.
+        frappe.throw(_("This form is no longer available."), FormArchivedError)
+    if not is_published:
         frappe.throw(_("Form not found"), frappe.DoesNotExistError)
 
     # Access Mode, enforced here and not only by the browser's router (FP-SEC-07).
@@ -77,7 +85,20 @@ def get_form_by_route(route: str) -> dict:
     from forms_pro.services.security.upload_claims import issue
 
     public["upload_token"] = issue(form_id)
+    public.update(_public_settings())
     return public
+
+
+def _public_settings() -> dict:
+    """Site-wide settings the public page needs: consent links (FB-28) and analytics (FB-32)."""
+    settings = frappe.get_cached_doc("Forms Pro Settings")
+    return {
+        "default_consent_notice": settings.get("default_consent_notice") or "",
+        "terms_url": settings.get("terms_url") or "",
+        "privacy_url": settings.get("privacy_url") or "",
+        "gtm_container_id": (settings.get("gtm_container_id") or "").strip(),
+        "ga_measurement_id": (settings.get("ga_measurement_id") or "").strip(),
+    }
 
 
 #: What a visitor has no need to see: who built the form and how, and where
@@ -97,6 +118,10 @@ _PRIVATE_FORM_KEYS = (
     "owns_target_doctype",
     "naming_pattern",
     "create_target_fields",
+    "notify_on_submission",
+    "notification_recipients",
+    "notify_record_owner",
+    "folder",
 )
 
 #: How each field maps onto the target record -- internal plumbing.
@@ -105,12 +130,18 @@ _PRIVATE_FIELD_KEYS = ("target_field", "source_type", "mapping_type")
 
 def _public_view(payload: dict) -> dict:
     """The form as a visitor receives it: content and display settings only."""
+    from forms_pro.services.field_settings import public_settings
+
     public = {k: v for k, v in payload.items() if k not in _PRIVATE_FORM_KEYS}
-    public["fields"] = [
-        {k: v for k, v in (f.as_dict() if hasattr(f, "as_dict") else dict(f)).items()
-         if k not in _PRIVATE_FIELD_KEYS}
-        for f in (payload.get("fields") or [])
-    ]
+    fields = []
+    for f in payload.get("fields") or []:
+        row = {k: v for k, v in (f.as_dict() if hasattr(f, "as_dict") else dict(f)).items()
+               if k not in _PRIVATE_FIELD_KEYS}
+        # Answer-to-value maps and update rules are mapping too (FB-12, FB-23).
+        if row.get("field_settings"):
+            row["field_settings"] = public_settings(row["field_settings"])
+        fields.append(row)
+    public["fields"] = fields
     return public
 
 
@@ -151,6 +182,15 @@ def _published_schema(version_name: str) -> dict | None:
         # not whatever the builder happens to be editing.
         "theme_overrides_json": version.theme_json or None,
         "stylesheet_url": schema.get("stylesheet_url") or "",
+        # Published with the version from FB-22/FB-28 on; older versions fall
+        # back to the draft's values.
+        **{
+            key: schema[key]
+            for key in (
+                "show_consent_notice", "consent_notice", "default_language", "languages", "translations_json",
+            )
+            if key in schema
+        },
     }
 
 
@@ -265,6 +305,15 @@ def _form_payload(form_id: str) -> dict:
         "theme": getattr(form, "theme", None),
         "active_version": getattr(form, "active_version", None),
         "success_mode": getattr(form, "success_mode", "Designed Page"),
+        "notify_on_submission": form.get("notify_on_submission") or 0,
+        "notification_recipients": form.get("notification_recipients") or "",
+        "notify_record_owner": form.get("notify_record_owner") or 0,
+        "show_consent_notice": form.get("show_consent_notice") or 0,
+        "consent_notice": form.get("consent_notice") or "",
+        "default_language": form.get("default_language") or "",
+        "languages": form.get("languages") or "",
+        "translations_json": form.get("translations_json") or "",
+        "folder": form.get("folder"),
     }
 
 
@@ -786,7 +835,55 @@ def get_doctype_fields(doctype: str = "") -> list:
             ) else []
             definition["form_options"] = "\n".join(choices)
         result.append(definition)
+    if doctype == "Lead":
+        result.extend(_lead_contact_fields())
     return result
+
+
+#: Contact columns a Lead form never offers: Forms Pro fills them from the Lead.
+_CONTACT_SKIP = {"email_id", "phone", "mobile_no", "first_name", "last_name", "full_name", "status", "user"}
+
+
+def _lead_contact_fields() -> list[dict]:
+    """
+    FB-12 / FB-23: a Lead form may also fill the person's Contact, e.g. the
+    multi-value interest fields, which only Contact has. They are offered as
+    ``contact.<fieldname>`` and labelled "Contact: ...".
+    """
+    if not frappe.has_permission("Contact", "read"):
+        return []
+    from forms_pro.services.mapping.rules import multiselect_link
+
+    meta = frappe.get_meta("Contact")
+    readable = set(meta.get_permitted_fieldnames())
+    readable_levels = set(meta.get_permlevel_access(permission_type="read"))
+    fields = []
+    for df in meta.fields:
+        can_read = df.fieldname in readable or (
+            # get_permitted_fieldnames leaves out table fields; same rule as above.
+            df.fieldtype == "Table MultiSelect" and (df.permlevel or 0) in readable_levels
+        )
+        if (
+            df.fieldtype in UNSUPPORTED_FRAPPE_FIELDTYPES
+            or df.fieldtype in ("Table", "Read Only", "Attach Image", "Image")
+            or df.hidden
+            or df.read_only
+            or df.fieldname in _CONTACT_SKIP
+            or not can_read
+        ):
+            continue
+        definition = df.as_dict()
+        definition["fieldname"] = f"contact.{df.fieldname}"
+        definition["label"] = _("Contact: {0}").format(_(df.label or df.fieldname))
+        definition["reqd"] = 0
+        if df.fieldtype == "Table MultiSelect" and df.options:
+            link = multiselect_link(df)
+            choices = frappe.get_list(link.options, pluck="name", order_by="name asc", limit_page_length=100) if (
+                link and frappe.has_permission(link.options, "read")
+            ) else []
+            definition["form_options"] = "\n".join(choices)
+        fields.append(definition)
+    return fields
 
 
 @frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method

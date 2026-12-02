@@ -37,10 +37,15 @@ EMBED_JS = """(function() {
   if (window.location && window.location.search) {
     new URLSearchParams(window.location.search).forEach(function(value, key) {
       var lower = key.toLowerCase();
-      if (lower.indexOf('utm_') === 0 || lower === 'gclid') {
+      if (lower.indexOf('utm_') === 0 || lower === 'gclid' || lower === 'lang') {
         params.set(lower, value);
       }
     });
+  }
+  // FB-22: the form follows the website's language (data-lang, else <html lang>).
+  var lang = me.getAttribute('data-lang') || (document.documentElement && document.documentElement.lang) || '';
+  if (lang && !params.has('lang')) {
+    params.set('lang', lang.slice(0, 2).toLowerCase());
   }
 
   var encodedRoute = route.split('/').map(encodeURIComponent).join('/');
@@ -72,6 +77,11 @@ EMBED_JS = """(function() {
       iframe.style.height = e.data.height + 'px';
       iframe.setAttribute('scrolling', 'no');
       iframe.style.overflow = 'hidden';
+    }
+
+    if (e.data.event === 'formspro:view') {
+      window.dataLayer = window.dataLayer || [];
+      window.dataLayer.push({ event: 'formspro_form_view', form_name: e.data.form, form_route: e.data.route });
     }
 
     if (e.data.event === 'formspro:submitted') {

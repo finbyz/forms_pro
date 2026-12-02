@@ -13,6 +13,8 @@ import {
 import { useFormSteps } from "@/composables/useFormSteps";
 import { validatePhoneWithServer } from "@/utils/phone_validation";
 import { extractTrackingMetadata, type TrackingMetadata } from "@/utils/tracking";
+import { pickLanguage, t, translateForm, type Lang } from "@/utils/formI18n";
+import { parseFieldSettings } from "@/utils/fieldSettings";
 
 export type UserSubmission = {
   name: string;
@@ -55,6 +57,30 @@ export const useSubmissionForm = defineStore("submissionForm", () => {
   });
 
   const errors = ref<string[]>([]);
+  /**
+   * FB-19: validation messages by fieldname, shown at the field. `errors`
+   * still lists every message (it gates Next / Submit); the bottom of the step
+   * only shows the ones that belong to no field.
+   */
+  const fieldErrors = ref<Record<string, string>>({});
+  const generalErrors = computed(() => {
+    const atFields = new Set(Object.values(fieldErrors.value));
+    return errors.value.filter((message) => !atFields.has(message));
+  });
+  /** FB-22: the language the visitor reads the form in. */
+  const language = ref<Lang>("en");
+  /** The form as loaded, before translation, so the language can change. */
+  let untranslated: any = null;
+  /** The answers the field messages were raised for (FB-19). */
+  let valuesAtError: Record<string, string> = {};
+  function rememberValuesAtError() {
+    valuesAtError = {};
+    for (const [key, value] of Object.entries(fields.value || {})) {
+      valuesAtError[key] = JSON.stringify(value ?? "");
+    }
+  }
+  /** FB-08: the link points to an archived form. */
+  const isArchived = ref(false);
   const inSuccessState = ref<boolean>(false);
   /**
    * Set when the form behind this URL could not be loaded.
@@ -107,7 +133,10 @@ export const useSubmissionForm = defineStore("submissionForm", () => {
 
   async function handleNextStep() {
     validateValues(currentStepFields.value);
-    if (errors.value.length > 0) return;
+    if (errors.value.length > 0) {
+      focusFirstError();
+      return;
+    }
 
     // Validate phone fields on current step with Frappe validator before moving forward
     const phoneFields = (currentStepFields.value || []).filter(
@@ -121,9 +150,12 @@ export const useSubmissionForm = defineStore("submissionForm", () => {
           if (!val) continue;
           const res = await validatePhoneWithServer(val, pf.label || pf.fieldname);
           if (!res.valid) {
-            errors.value.push(
-              res.message || `Phone Number ${val} set in field ${pf.label || pf.fieldname} is not valid.`
-            );
+            const message =
+              res.message || t(language.value, "invalid_phone", pf.label || pf.fieldname);
+            errors.value.push(message);
+            fieldErrors.value = { ...fieldErrors.value, [pf.fieldname]: message };
+            rememberValuesAtError();
+            focusFirstError();
             return;
           }
         }
@@ -185,6 +217,7 @@ export const useSubmissionForm = defineStore("submissionForm", () => {
   async function initialize(route: string) {
     currentFormRoute.value = route;
     loadFailed.value = false;
+    isArchived.value = false;
     if (typeof window !== "undefined") {
       trackingMetadata.value = extractTrackingMetadata({
         search: window.location.search,
@@ -199,6 +232,15 @@ export const useSubmissionForm = defineStore("submissionForm", () => {
         route: route,
       },
       onSuccess(data: any) {
+        // FB-22: show the form in the visitor's language.
+        untranslated = data;
+        language.value = pickLanguage(
+          data,
+          typeof window !== "undefined" ? window.location.search : "",
+          typeof navigator !== "undefined" ? navigator.languages ?? [navigator.language] : []
+        );
+        applyLanguage();
+
         // Initialize fields with defaults first
         initializeFields();
 
@@ -235,14 +277,62 @@ export const useSubmissionForm = defineStore("submissionForm", () => {
         // Fetch Google's script now so the first submit isn't waiting on it.
         warmRecaptcha(data.captcha_site_key);
       },
-      onError() {
+      onError(error: any) {
         // Covers both "no form with this route" and a form whose record is
         // gone; either way there is nothing to show the visitor.
         loadFailed.value = true;
+        isArchived.value = String(error?.exc_type ?? "") === "FormArchivedError";
+        const lang = pickLanguage(
+          null,
+          typeof window !== "undefined" ? window.location.search : "",
+          typeof navigator !== "undefined" ? navigator.languages ?? [navigator.language] : []
+        );
+        language.value = lang;
       },
     });
 
     await formResource.value.fetch();
+    if (!loadFailed.value) recordView(route);
+  }
+
+  /** Apply the current language to the loaded form (FB-22). */
+  function applyLanguage() {
+    if (!untranslated || !formResource.value) return;
+    formResource.value.data = translateForm(untranslated, language.value);
+    trackingMetadata.value = { ...trackingMetadata.value, language: language.value };
+    if (typeof document !== "undefined") document.documentElement.lang = language.value;
+  }
+
+  function setLanguage(lang: Lang) {
+    language.value = lang;
+    applyLanguage();
+  }
+
+  /** FB-33: count one view of the published form. Never blocks the page. */
+  function recordView(route: string) {
+    try {
+      createResource({
+        url: "forms_pro.api.v1.public.views.record_view",
+        method: "POST",
+        params: { route },
+      })
+        .submit()
+        ?.catch?.(() => {});
+    } catch {
+      /* counting is best effort */
+    }
+  }
+
+  /** Scroll to and focus the first field with an error (FB-19). */
+  function focusFirstError() {
+    if (typeof document === "undefined") return;
+    setTimeout(() => {
+      const el = document.querySelector("[data-field-error]");
+      const wrapper = el?.parentElement;
+      wrapper?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+      const input = wrapper?.querySelector("input, textarea, select, button") as HTMLElement | null;
+      input?.focus?.({ preventScroll: true });
+    }, 0);
   }
 
   function saveAsDraft() {
@@ -280,6 +370,13 @@ export const useSubmissionForm = defineStore("submissionForm", () => {
     if (!ignore_validations) {
       validateValues();
       if (errors.value.length > 0) {
+        // The message sits at the field, which may be on another page.
+        const first = Object.keys(fieldErrors.value)[0];
+        const stepIdx = first
+          ? steps.value.findIndex((step: any) => step.fields?.some((f: FormField) => f.fieldname === first))
+          : -1;
+        if (stepIdx >= 0 && stepIdx !== currentStepIndex.value) goToStep(stepIdx);
+        focusFirstError();
         return;
       }
     }
@@ -336,13 +433,27 @@ export const useSubmissionForm = defineStore("submissionForm", () => {
         }
       },
       onError(error: any) {
-        toast.error("Failed to submit form");
-        errors.value = error.messages?.map((message: string) => message) || [];
+        toast.error(t(language.value, "submit_failed"));
+        errors.value = (error.messages || [])
+          .flatMap((message: string) => String(message).split("\n"))
+          .filter(Boolean);
         if (errors.value.length === 0) {
-          errors.value.push(
-            "Error while submitting form. Check the values and try again."
-          );
+          errors.value.push(t(language.value, "submit_failed"));
         }
+        // FB-19: a server message that names a field is shown at that field.
+        const byField: Record<string, string> = {};
+        for (const message of errors.value) {
+          const lower = message.toLowerCase();
+          const field = (formResource.value?.data?.fields || []).find(
+            (f: FormField) =>
+              (f.label && lower.startsWith(String(f.label).toLowerCase())) ||
+              (f.fieldname && lower.includes(String(f.fieldname).toLowerCase()))
+          );
+          if (field && !byField[field.fieldname]) byField[field.fieldname] = message;
+        }
+        fieldErrors.value = byField;
+        rememberValuesAtError();
+        focusFirstError();
 
         // If error corresponds to a field on a previous step, navigate user back to that step
         const allFields = formResource.value?.data?.fields || [];
@@ -392,50 +503,61 @@ export const useSubmissionForm = defineStore("submissionForm", () => {
   function formatError(field: FormField, value: any): string | null {
     if (value === undefined || value === null || value === "") return null;
 
+    const lang = language.value;
     if (field.fieldtype === "Email" && !EMAIL_PATTERN.test(String(value))) {
-      return `${field.label} must be a valid email address`;
+      return t(lang, "invalid_email", field.label);
     }
 
     if (field.fieldtype === "Phone" && !isPlausiblePhone(String(value))) {
-      return `${field.label} must be a valid phone number`;
+      return t(lang, "invalid_phone", field.label);
     }
 
     const limit = Number((field as any).max_length ?? 0);
     if (limit > 0 && String(value).length > limit) {
-      return `${field.label} must be ${limit} characters or fewer`;
+      return t(lang, "too_long", field.label, limit);
     }
 
     if (field.fieldtype === "Currency") {
       const num = Number(String(value).replace(/,/g, ""));
       if (Number.isNaN(num)) {
-        return `${field.label} must be an amount`;
+        return t(lang, "invalid_amount", field.label);
       }
       const allowNeg = Boolean(field.allow_negative);
       if (!allowNeg && num < 0) {
-        return `${field.label} cannot be negative`;
+        return t(lang, "negative", field.label);
       }
     }
 
     if (field.fieldtype === "URL" && !isPlausibleUrl(String(value))) {
-      return `${field.label} must be a valid URL (for example https://example.com)`;
+      return t(lang, "invalid_url", field.label);
     }
 
     if (field.fieldtype === "Number") {
       const num = Number(value);
       if (Number.isNaN(num)) {
-        return `${field.label} must be a number`;
+        return t(lang, "invalid_number", field.label);
       }
       const allowNeg = Boolean(field.allow_negative);
       if (!allowNeg && num < 0) {
-        return `${field.label} cannot be negative`;
+        return t(lang, "negative", field.label);
       }
     }
 
     return null;
   }
 
+  /** The label as the visitor reads it: a consent's "{link}" becomes its link text. */
+  function fieldLabel(field: FormField): string {
+    const label = String(field.label ?? "");
+    if (!label.includes("{link}")) return label;
+    const consent = parseFieldSettings(field.field_settings).consent ?? {};
+    const linkText = (field as any)._consent_link_text || consent.link_text || "";
+    return label.replace("{link}", linkText).replace(/\s+/g, " ").trim();
+  }
+
   function validateValues(fieldsToValidate?: FormField[]) {
     errors.value = [];
+    fieldErrors.value = {};
     const allFields = formResource.value.data.fields || [];
     const fieldsToCheck = fieldsToValidate ?? allFields;
 
@@ -448,14 +570,25 @@ export const useSubmissionForm = defineStore("submissionForm", () => {
       const isRequired = shouldFieldBeRequired(field, fields.value, allFields);
       const value = fields.value[field.fieldname];
 
-      if (isRequired && !value) {
-        errors.value.push(`${field.label} is required`);
+      // A Switch is a yes/no answer: "no" is an answer (matches the server).
+      const isEmpty =
+        field.fieldtype === "Switch"
+          ? value === undefined || value === null || value === ""
+          : !value || (Array.isArray(value) && value.length === 0) || value === "[]";
+      if (isRequired && isEmpty) {
+        const message = t(language.value, "required", fieldLabel(field));
+        errors.value.push(message);
+        fieldErrors.value[field.fieldname] = message;
         return;
       }
 
       const problem = formatError(field, value);
-      if (problem) errors.value.push(problem);
+      if (problem) {
+        errors.value.push(problem);
+        fieldErrors.value[field.fieldname] = problem;
+      }
     });
+    rememberValuesAtError();
   }
 
   // Watch fields and auto-persist draft data to localStorage
@@ -474,6 +607,24 @@ export const useSubmissionForm = defineStore("submissionForm", () => {
           // Ignore storage quota errors
         }
       }
+    },
+    { deep: true }
+  );
+
+  // FB-19: once the visitor changes a field, its message goes away.
+  watch(
+    fields,
+    (current) => {
+      const keys = Object.keys(fieldErrors.value);
+      if (!keys.length) return;
+      const changed = keys.filter((key) => JSON.stringify(current?.[key] ?? "") !== valuesAtError[key]);
+      if (!changed.length) return;
+      const next = { ...fieldErrors.value };
+      for (const key of changed) {
+        errors.value = errors.value.filter((message) => message !== next[key]);
+        delete next[key];
+      }
+      fieldErrors.value = next;
     },
     { deep: true }
   );
@@ -553,6 +704,11 @@ export const useSubmissionForm = defineStore("submissionForm", () => {
     isLoading,
     allowIncompleteForms,
     errors,
+    fieldErrors,
+    generalErrors,
+    language,
+    setLanguage,
+    isArchived,
     inSuccessState,
     loadFailed,
     lastSubmissionId,

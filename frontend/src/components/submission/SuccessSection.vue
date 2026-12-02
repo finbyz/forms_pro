@@ -3,6 +3,8 @@ import { DotLottieVue } from "@lottiefiles/dotlottie-vue";
 import { useSubmissionForm } from "@/stores/submissionForm";
 import { computed } from "vue";
 import { TextEditor } from "frappe-ui";
+import { t } from "@/utils/formI18n";
+import { escapeHtml } from "@/utils/escapeHtml";
 
 const submissionFormStore = useSubmissionForm();
 
@@ -25,7 +27,8 @@ const successTitle = computed(() => {
 const successDescription = computed(() => {
     const description = submissionFormStore.formResource.data?.success_description;
     if (!description || isEmptyHtml(description)) {
-        return "<p style='text-align: center;'>Thank you for submitting the form. We will get back to you soon.</p>";
+        // FB-22 / FB-31: the default thank-you text follows the visitor's language.
+        return `<p style='text-align: center;'>${escapeHtml(t(submissionFormStore.language, "thank_you"))}</p>`;
     }
     return description;
 });

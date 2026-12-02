@@ -37,7 +37,18 @@
   "theme",
   "theme_overrides_json",
   "active_version",
-  "success_redirect_url"
+  "success_redirect_url",
+  "notification_section",
+  "notify_on_submission",
+  "notification_recipients",
+  "notify_record_owner",
+  "consent_section",
+  "show_consent_notice",
+  "consent_notice",
+  "language_section",
+  "default_language",
+  "languages",
+  "translations_json"
  ],
  "fields": [
   {
@@ -231,6 +242,74 @@
    "depends_on": "eval:doc.success_mode=='Redirect to External URL'"
   },
   {
+   "fieldname": "notification_section",
+   "fieldtype": "Section Break",
+   "label": "Notification"
+  },
+  {
+   "default": "0",
+   "fieldname": "notify_on_submission",
+   "fieldtype": "Check",
+   "label": "E-mail the Team on Each Submission"
+  },
+  {
+   "depends_on": "notify_on_submission",
+   "fieldname": "notification_recipients",
+   "fieldtype": "Small Text",
+   "label": "Notification Recipients",
+   "description": "E-mail addresses or user IDs, one per line."
+  },
+  {
+   "default": "0",
+   "depends_on": "notify_on_submission",
+   "fieldname": "notify_record_owner",
+   "fieldtype": "Check",
+   "label": "Also Notify the Record Owner and Assignees"
+  },
+  {
+   "fieldname": "consent_section",
+   "fieldtype": "Section Break",
+   "label": "Consent"
+  },
+  {
+   "default": "0",
+   "fieldname": "show_consent_notice",
+   "fieldtype": "Check",
+   "label": "Show Consent Notice Above Submit"
+  },
+  {
+   "depends_on": "show_consent_notice",
+   "fieldname": "consent_notice",
+   "fieldtype": "Small Text",
+   "label": "Consent Notice",
+   "description": "Leave empty to use the text from Forms Pro Settings. {terms} and {privacy} become links."
+  },
+  {
+   "fieldname": "language_section",
+   "fieldtype": "Section Break",
+   "label": "Languages"
+  },
+  {
+   "fieldname": "default_language",
+   "fieldtype": "Data",
+   "label": "Default Language",
+   "length": 10,
+   "description": "Language the form is written in, e.g. de."
+  },
+  {
+   "fieldname": "languages",
+   "fieldtype": "Small Text",
+   "label": "Languages",
+   "description": "Other languages offered, one code per line (de, fr, it, en)."
+  },
+  {
+   "fieldname": "translations_json",
+   "fieldtype": "Code",
+   "label": "Translations",
+   "options": "JSON",
+   "description": "Form-level texts per language (title, description, success text, buttons)."
+  },
+  {
    "fieldname": "folder",
    "fieldtype": "Link",
    "label": "Folder",
@@ -242,7 +321,7 @@
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-09-28 13:00:00.000000",
+ "modified": "2026-12-02 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Forms Pro",
  "name": "Form",
@@ -259,10 +338,29 @@
    "role": "System Manager",
    "share": 1,
    "write": 1
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Marketing Manager",
+   "share": 1,
+   "write": 1
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Sales User"
   }
  ],
  "row_format": "Dynamic",
  "sort_field": "creation",
  "sort_order": "DESC",
- "states": []
+ "states": [],
+ "title_field": "title",
+ "show_title_field_in_link": 1
 }

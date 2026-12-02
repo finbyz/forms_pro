@@ -709,6 +709,26 @@ export const useEditForm = defineStore("editForm", () => {
     }
   }
 
+  /** Starting content for field types that are useless empty (FB-15, FB-18, FB-28). */
+  /** FB-22: the language the author is translating in the builder ("" = the form's own). */
+  const editLanguage = ref<string>("");
+
+  function newFieldDefaults(fieldtype: Fieldtype): Partial<FormField> {
+    switch (fieldtype) {
+      case Fieldtype.PARAGRAPH:
+        return { description: "Explanation text" };
+      case Fieldtype.RADIO:
+        return { options: "Option 1\nOption 2" };
+      case Fieldtype.CONSENT:
+        return {
+          label: "I agree to the {link}",
+          field_settings: JSON.stringify({ consent: { link_text: "privacy policy", link_url: "" } }),
+        };
+      default:
+        return {};
+    }
+  }
+
   function addField(fieldtype: Fieldtype) {
     if (!formResource.value?.doc) return;
     const fs: FormField[] = formResource.value.doc.fields;
@@ -727,6 +747,7 @@ export const useEditForm = defineStore("editForm", () => {
       row_index: 0,
       column_index: 0,
       cell_index: 0,
+      ...newFieldDefaults(fieldtype),
     };
 
     insertFieldAtStepEnd(
@@ -770,7 +791,9 @@ export const useEditForm = defineStore("editForm", () => {
       idx,
       fieldtype: resolved,
       label: field.label,
-      fieldname: field.fieldname,
+      // A Lead form's Contact columns arrive as "contact.<fieldname>" (FB-12);
+      // the dot belongs to the target only, not to the form's own fieldname.
+      fieldname: String(field.fieldname).replace(/\./g, "_"),
       options: isSemanticMarker ? "" : field.form_options ?? field.options,
       default: field.default,
       description: field.description,
@@ -818,6 +841,7 @@ export const useEditForm = defineStore("editForm", () => {
       row_index: 0,
       column_index: 0,
       cell_index: 0,
+      ...newFieldDefaults(fieldtype),
     };
     fs.push(newField);
     return newField;
@@ -1119,6 +1143,7 @@ export const useEditForm = defineStore("editForm", () => {
     updateFormData,
     addField,
     addFieldFromDoctype,
+    editLanguage,
     addStep,
     moveFieldToStep,
     removeStepKeepFields,

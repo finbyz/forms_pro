@@ -1,4 +1,4 @@
-import { computed, ref, type Ref, type ComputedRef } from "vue";
+import { computed, ref, watch, type Ref, type ComputedRef } from "vue";
 import type { FormField } from "@/types/formfield";
 import { getVisibleFields } from "@/utils/conditionals";
 import { groupFieldsIntoSteps, type FormStep, type GroupFieldsOptions } from "@/utils/form_steps";
@@ -12,14 +12,33 @@ export function useFormSteps(
 ) {
   const currentStepIndex = ref(0);
 
-  const steps = computed<FormStep[]>(() =>
+  const steps = computed<FormStep[]>(() => {
     // Always at least one step, even for a fieldless form - isLastStep must
     // hold on step 0 or the Submit button never renders.
-    groupFieldsIntoSteps(allFields.value, {
+    const list = Array.isArray(allFields.value) ? allFields.value : [];
+    const grouped = groupFieldsIntoSteps(list, {
       alwaysIncludeTrailing: true,
       labelFallback: (n) => `Step ${n}`,
       ...options,
-    })
+    });
+    if (!options?.dropEmptySteps || !formValues || grouped.length < 2) return grouped;
+    // FB-20: a page hidden by a condition (on its Page Break, or with every
+    // field on it hidden) is skipped, and no longer counted as a step. The
+    // last visible page gets the Submit button.
+    const visible = grouped.filter(
+      (step) =>
+        step.fields.length === 0 ||
+        getVisibleFields(step.fields, formValues.value ?? {}, list).length > 0
+    );
+    return visible.length ? visible : [grouped[grouped.length - 1]];
+  });
+
+  // Hiding a page can shorten the list under the visitor; never point past it.
+  watch(
+    () => steps.value.length,
+    (length) => {
+      if (currentStepIndex.value > length - 1) currentStepIndex.value = Math.max(length - 1, 0);
+    }
   );
 
   const isMultiStep = computed(() => steps.value.length > 1);

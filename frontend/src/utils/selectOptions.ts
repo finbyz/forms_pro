@@ -24,8 +24,20 @@ export async function getFieldOptions(
     return "";
   }
 
-  if (field.fieldtype === "Select" || field.fieldtype === "Multiselect") {
-    return field.options.split("\n");
+  if (
+    field.fieldtype === "Select" ||
+    field.fieldtype === "Multiselect" ||
+    field.fieldtype === "Radio" ||
+    field.fieldtype === "Subscriptions"
+  ) {
+    const options = field.options.split("\n");
+    // FB-22: a translated Select shows the visitor's language but keeps the
+    // default-language value, so mapping and reports stay the same.
+    const labels = field._option_labels as Record<string, string> | undefined;
+    if (field.fieldtype === "Select" && labels && Object.keys(labels).length) {
+      return options.map((value) => ({ value, label: labels[value] || value }));
+    }
+    return options;
   }
 
   if (field.fieldtype === "Link") {
@@ -78,7 +90,7 @@ export function useFieldOptions(
   };
 
   watch(
-    () => [field.value.fieldtype, field.value.options],
+    () => [field.value.fieldtype, field.value.options, field.value._option_labels],
     () => load(),
     { immediate: true }
   );

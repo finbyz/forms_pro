@@ -11,6 +11,8 @@ import SuccessSection from "@/components/submission/SuccessSection.vue";
 import BuiltByBadge from "@/components/submission/BuiltByBadge.vue";
 import { applyTheme } from "@/utils/formTheme";
 import { loadFormStylesheet } from "@/utils/formStylesheet";
+import { loadAnalytics, pushDataLayer } from "@/utils/analytics";
+import { formLanguages, LANGUAGE_NAMES, type Lang } from "@/utils/formI18n";
 
 const route = useRoute();
 const submissionFormStore = useSubmissionForm();
@@ -81,16 +83,47 @@ onUnmounted(() => {
     }
 });
 
+// FB-32: on the standalone page (not in a frame) the form loads the site's
+// GTM container or GA tag itself and pushes the same events the embed does.
+// Inside an embed the host page owns analytics and gets the events by message.
+const formTitle = () => submissionFormStore.formResource?.data?.title ?? route.params.route;
+watch(
+    () => submissionFormStore.formResource?.data?.name,
+    (name) => {
+        if (!name) return;
+        const data = submissionFormStore.formResource.data;
+        if (isEmbedded) {
+            postToHost("formspro:view", { form: formTitle(), route: route.params.route });
+            return;
+        }
+        loadAnalytics({ gtm: data.gtm_container_id, ga: data.ga_measurement_id });
+        pushDataLayer({ event: "formspro_form_view", form_name: formTitle(), form_route: route.params.route });
+    },
+    { immediate: true }
+);
+
 // Embed integration: Submission success event
 watch(() => submissionFormStore.inSuccessState, (isSuccess) => {
     if (!isSuccess) return;
-    postToHost("formspro:submitted", {
+    const detail = {
         // Field names the host loader reads when pushing to the dataLayer.
-        form: submissionFormStore.formResource?.data?.title ?? route.params.route,
+        form: formTitle(),
         submission_id: submissionFormStore.lastSubmissionId,
         route: route.params.route,
-    });
+    };
+    postToHost("formspro:submitted", detail);
+    if (!isEmbedded) {
+        pushDataLayer({
+            event: "formspro_form_submit",
+            form_name: detail.form,
+            form_route: detail.route,
+            submission_id: detail.submission_id,
+        });
+    }
 });
+
+// FB-22: offer the form's languages when it has more than one.
+const languages = computed<Lang[]>(() => formLanguages(submissionFormStore.formResource?.data ?? null));
 
 </script>
 <template>
@@ -108,6 +141,8 @@ watch(() => submissionFormStore.inSuccessState, (isSuccess) => {
         <FormNotFoundState
             v-if="submissionFormStore.loadFailed"
             class="form-container-simple py-24"
+            :archived="submissionFormStore.isArchived"
+            :lang="submissionFormStore.language"
         />
 
         <!-- Loading State: shown while form metadata is being retrieved -->
@@ -139,6 +174,25 @@ watch(() => submissionFormStore.inSuccessState, (isSuccess) => {
             </div>
             <div class="form-container-simple overflow-hidden mb-6">
                 <div class="space-y-4" v-if="submissionFormStore.inFormFillingState">
+                    <div
+                        v-if="languages.length > 1"
+                        class="flex flex-row flex-wrap justify-end gap-1"
+                        role="group"
+                        aria-label="Language"
+                    >
+                        <button
+                            v-for="code in languages"
+                            :key="code"
+                            type="button"
+                            class="px-2 py-1 text-sm rounded"
+                            :class="code === submissionFormStore.language ? 'font-semibold text-ink-gray-9 underline' : 'text-ink-gray-6'"
+                            :aria-pressed="code === submissionFormStore.language"
+                            :title="LANGUAGE_NAMES[code]"
+                            @click="submissionFormStore.setLanguage(code)"
+                        >
+                            {{ code.toUpperCase() }}
+                        </button>
+                    </div>
                     <FormHeader />
                     <FormRenderer :disabled="false" />
                 </div>

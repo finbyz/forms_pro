@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { Button, Checkbox } from "frappe-ui";
+import { optionLabel } from "@/utils/formI18n";
 
 const props = defineProps<{
     options?: string[];
@@ -57,7 +58,7 @@ function removeOption(option: string) {
                     size="sm"
                     @update:modelValue="toggle(option, $event)"
                 />
-                <span class="text-base text-ink-gray-8 select-none">{{ option }}</span>
+                <span class="text-base text-ink-gray-8 select-none">{{ optionLabel(field, option) }}</span>
             </label>
             <Button
                 v-if="inEditMode"
