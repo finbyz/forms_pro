@@ -16,7 +16,16 @@
         "watermark_url",
         "stylesheet_section",
         "default_stylesheet_url",
-        "allowed_stylesheet_hosts"
+        "allowed_stylesheet_hosts",
+        "consent_section",
+        "default_consent_notice",
+        "terms_url",
+        "privacy_url",
+        "analytics_section",
+        "gtm_container_id",
+        "ga_measurement_id",
+        "uploads_section",
+        "require_virus_scan"
     ],
     "fields": [
         {
@@ -35,6 +44,58 @@
             "fieldtype": "Small Text",
             "label": "Allowed Stylesheet Hosts",
             "description": "One host per line, for example assets.megasol.ch. Leave empty to allow any https host."
+        },
+        {
+            "fieldname": "consent_section",
+            "fieldtype": "Section Break",
+            "label": "Consent"
+        },
+        {
+            "fieldname": "default_consent_notice",
+            "fieldtype": "Small Text",
+            "label": "Default Consent Notice",
+            "description": "Shown above Submit on forms that show a consent notice. {terms} and {privacy} become links."
+        },
+        {
+            "fieldname": "terms_url",
+            "fieldtype": "Data",
+            "label": "Terms URL",
+            "options": "URL"
+        },
+        {
+            "fieldname": "privacy_url",
+            "fieldtype": "Data",
+            "label": "Privacy Policy URL",
+            "options": "URL"
+        },
+        {
+            "fieldname": "analytics_section",
+            "fieldtype": "Section Break",
+            "label": "Analytics"
+        },
+        {
+            "fieldname": "gtm_container_id",
+            "fieldtype": "Data",
+            "label": "Google Tag Manager Container ID",
+            "description": "GTM-XXXXXXX. Loaded on the standalone form page; events formspro_form_view and formspro_form_submit go to the dataLayer."
+        },
+        {
+            "fieldname": "ga_measurement_id",
+            "fieldtype": "Data",
+            "label": "Google Analytics Measurement ID",
+            "description": "G-XXXXXXXXXX. Used when no GTM container is set."
+        },
+        {
+            "fieldname": "uploads_section",
+            "fieldtype": "Section Break",
+            "label": "Uploads"
+        },
+        {
+            "default": "0",
+            "fieldname": "require_virus_scan",
+            "fieldtype": "Check",
+            "label": "Require Virus Scan",
+            "description": "Refuse uploads when ClamAV (clamdscan or clamscan) is not installed on the server. When it is installed, every upload is scanned."
         },
         {
             "fieldname": "watermark_section",
@@ -100,7 +161,7 @@
     "index_web_pages_for_search": 1,
     "issingle": 1,
     "links": [],
-    "modified": "2026-09-17 10:00:00.000000",
+    "modified": "2026-12-02 10:00:00.000000",
     "modified_by": "Administrator",
     "module": "Forms Pro",
     "name": "Forms Pro Settings",

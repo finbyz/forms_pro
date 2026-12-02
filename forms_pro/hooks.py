@@ -158,6 +158,11 @@ override_doctype_class = {
 # Scheduled Tasks
 # ---------------
 
+scheduler_events = {
+    # FB-30: visitor uploads that were never submitted.
+    "daily": ["forms_pro.services.uploads.form_files.delete_abandoned_uploads"],
+}
+
 # scheduler_events = {
 # 	"all": [
 # 		"forms_pro.tasks.all"

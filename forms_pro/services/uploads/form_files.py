@@ -1,0 +1,261 @@
+"""Files a visitor attaches to an Attach field (FB-17, FB-30).
+
+Attach answers no longer go through Frappe's `upload_file`:
+
+* Frappe only lets a guest upload JPG, PNG, GIF, PDF, TXT, CSV and Office
+  files, so HEIC, DWG, DXF and ZIP (the client's list) were impossible, while
+  nothing per form restricted the rest.
+* Form uploads had to be public, so anyone with the link could download them.
+
+Here every upload is checked against the field's own rules (allowed types,
+size, number of files), ZIP archives are opened and refused when they carry
+executables, a damaged PDF gets a plain message, and the file is stored
+**private**, attached to the form until the answer is submitted. On submit the
+files move to the submission and the record it created (see
+``attach_submitted_files``). Files nobody submitted are removed after three
+days (``delete_abandoned_uploads``).
+"""
+
+from __future__ import annotations
+
+import io
+import os
+import shutil
+import subprocess
+import zipfile
+
+import frappe
+from frappe import _
+from frappe.utils import add_to_date, now_datetime
+
+from forms_pro.services.field_settings import file_urls, upload_rules
+
+#: Where a pending upload is attached until its answer is submitted.
+PENDING_DOCTYPE = "Form"
+#: Abandoned uploads older than this are deleted.
+ABANDONED_AFTER_HOURS = 72
+
+#: Never accepted, whatever a form allows, and refused inside a ZIP too.
+BLOCKED_EXTENSIONS = {
+    "exe", "msi", "bat", "cmd", "com", "scr", "pif", "cpl", "dll", "sys", "ps1", "psm1",
+    "vbs", "vbe", "js", "jse", "wsf", "wsh", "hta", "jar", "sh", "app", "apk", "lnk", "reg",
+}
+#: A ZIP that unpacks to more than this is refused (zip bomb).
+MAX_ZIP_UNPACKED = 1024 * 1024 * 1024
+MAX_ZIP_ENTRIES = 2000
+
+#: The first bytes of formats whose content can be checked cheaply.
+_SIGNATURES = {
+    "pdf": (b"%PDF",),
+    "png": (b"\x89PNG",),
+    "jpg": (b"\xff\xd8\xff",),
+    "jpeg": (b"\xff\xd8\xff",),
+    "zip": (b"PK\x03\x04", b"PK\x05\x06"),
+}
+
+
+def extension_of(file_name: str) -> str:
+    return os.path.splitext(file_name or "")[1].lstrip(".").lower()
+
+
+def check_file(file_name: str, content: bytes, rules: dict) -> None:
+    """Refuse a file the field does not accept. Messages are written for the visitor."""
+    ext = extension_of(file_name)
+    allowed = rules["file_types"]
+    if not ext or ext in BLOCKED_EXTENSIONS or ext not in allowed:
+        frappe.throw(
+            _("{0} cannot be uploaded here. Allowed file types: {1}.").format(
+                file_name, ", ".join(t.upper() for t in allowed)
+            ),
+            title=_("File type not allowed"),
+        )
+    if content[:2] == b"MZ":
+        frappe.throw(_("{0} is a program and cannot be uploaded.").format(file_name))
+    if len(content) > rules["max_size"]:
+        frappe.throw(
+            _("{0} is larger than {1} MB.").format(file_name, round(rules["max_size"] / 1048576, 1)),
+            title=_("File too large"),
+        )
+    signatures = _SIGNATURES.get(ext)
+    if signatures and not content.startswith(signatures):
+        frappe.throw(_("{0} is not a valid {1} file.").format(file_name, ext.upper()))
+    if ext == "zip":
+        _check_zip(file_name, content)
+    if ext == "pdf":
+        _check_pdf(file_name, content)
+    _virus_scan(file_name, content)
+
+
+def _check_zip(file_name: str, content: bytes) -> None:
+    try:
+        with zipfile.ZipFile(io.BytesIO(content)) as archive:
+            entries = archive.infolist()
+            if len(entries) > MAX_ZIP_ENTRIES:
+                frappe.throw(_("{0} contains too many files.").format(file_name))
+            if sum(e.file_size for e in entries) > MAX_ZIP_UNPACKED:
+                frappe.throw(_("{0} is too large once unpacked.").format(file_name))
+            for entry in entries:
+                if entry.flag_bits & 0x1:
+                    frappe.throw(_("{0} is password protected. Upload it without a password.").format(file_name))
+                inner = extension_of(entry.filename)
+                if inner in BLOCKED_EXTENSIONS or inner == "zip" and entry.filename.count("/") > 20:
+                    frappe.throw(
+                        _("{0} contains {1}, which is not allowed.").format(file_name, os.path.basename(entry.filename))
+                    )
+    except zipfile.BadZipFile:
+        frappe.throw(_("{0} is damaged and cannot be opened. Please check the file and upload it again.").format(file_name))
+
+
+def _check_pdf(file_name: str, content: bytes) -> None:
+    """A damaged PDF used to fail with "pypdf.errors.PdfReadError: startxref not found"."""
+    from pypdf import PdfReader
+    from pypdf.errors import PyPdfError
+
+    try:
+        reader = PdfReader(io.BytesIO(content))
+        if reader.is_encrypted:
+            return
+        len(reader.pages)
+    except (PyPdfError, ValueError, KeyError, TypeError, OSError):
+        frappe.throw(
+            _("{0} is damaged and cannot be opened. Please save the PDF again and upload it once more.").format(file_name),
+            title=_("Damaged PDF"),
+        )
+
+
+def _virus_scan(file_name: str, content: bytes) -> None:
+    """Scan with ClamAV when the server has it (``clamdscan``); see Forms Pro Settings."""
+    settings = frappe.get_cached_doc("Forms Pro Settings")
+    scanner = shutil.which("clamdscan") or shutil.which("clamscan")
+    if not scanner:
+        if settings.get("require_virus_scan"):
+            frappe.log_error("Forms Pro: virus scan required but clamdscan/clamscan is not installed", "Forms Pro uploads")
+            frappe.throw(_("Uploads are not available right now. Please try again later."))
+        return
+    try:
+        result = subprocess.run(
+            [scanner, "--no-summary", "-"], input=content, capture_output=True, timeout=120, check=False
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        frappe.log_error(frappe.get_traceback(), "Forms Pro virus scan failed")
+        frappe.throw(_("{0} could not be checked for viruses. Please try again later.").format(file_name))
+    if result.returncode == 1:
+        frappe.log_error(f"{file_name}: {result.stdout.decode(errors='replace')[:500]}", "Forms Pro upload: virus found")
+        frappe.throw(_("{0} was refused by the virus scan.").format(file_name))
+    if result.returncode not in (0, 1):
+        frappe.log_error(result.stderr.decode(errors="replace")[:1000], "Forms Pro virus scan error")
+        frappe.throw(_("{0} could not be checked for viruses. Please try again later.").format(file_name))
+
+
+def save_upload(form, fieldname: str, field, file_name: str, content: bytes):
+    """Check and store one upload, private and attached to the form until submit."""
+    from forms_pro.services.uploads.guest_files import public_upload_name
+
+    rules = upload_rules(field)
+    check_file(file_name, content, rules)
+    file_doc = frappe.get_doc(
+        {
+            "doctype": "File",
+            "file_name": public_upload_name(os.path.basename(file_name)),
+            "attached_to_doctype": PENDING_DOCTYPE,
+            "attached_to_name": form.name,
+            "attached_to_field": fieldname,
+            "folder": "Home/Attachments",
+            "is_private": 1,
+            "content": content,
+        }
+    )
+    file_doc.flags.ignore_permissions = True
+    file_doc.insert(ignore_permissions=True)
+    return file_doc
+
+
+def pending_files(form_name: str, fieldname: str, urls: list[str]) -> list[str]:
+    """Which of ``urls`` are uploads waiting for this form field (anything else is refused)."""
+    if not urls:
+        return []
+    pending = frappe.get_all(
+        "File",
+        filters={
+            "file_url": ["in", urls],
+            "attached_to_doctype": PENDING_DOCTYPE,
+            "attached_to_name": form_name,
+            "attached_to_field": fieldname,
+        },
+        pluck="file_url",
+    )
+    # A submission edited later keeps the files it was given.
+    submitted = frappe.get_all(
+        "File",
+        filters={"file_url": ["in", urls], "attached_to_doctype": "FP Form Submission"},
+        fields=["file_url", "attached_to_name"],
+    )
+    forms = {
+        row.attached_to_name: frappe.db.get_value("FP Form Submission", row.attached_to_name, "form")
+        for row in submitted
+    }
+    return pending + [row.file_url for row in submitted if forms.get(row.attached_to_name) == form_name]
+
+
+def attach_submitted_files(form_name: str, fields, form_data: dict, submission: str, target_doc=None) -> None:
+    """Move a submission's uploads from the form to the submission and its record (FB-17)."""
+    for field in fields:
+        if field.fieldtype != "Attach":
+            continue
+        urls = file_urls(form_data.get(field.fieldname))
+        if not urls:
+            continue
+        rows = frappe.get_all(
+            "File",
+            filters={
+                "file_url": ["in", urls],
+                "attached_to_doctype": PENDING_DOCTYPE,
+                "attached_to_name": form_name,
+            },
+            fields=["name", "file_url"],
+        )
+        for row in rows:
+            frappe.db.set_value(
+                "File",
+                row.name,
+                {"attached_to_doctype": "FP Form Submission", "attached_to_name": submission},
+                update_modified=False,
+            )
+            if target_doc is not None:
+                copy = frappe.get_doc("File", row.name)
+                twin = frappe.copy_doc(copy)
+                twin.update(
+                    {
+                        "attached_to_doctype": target_doc.doctype,
+                        "attached_to_name": target_doc.name,
+                        "attached_to_field": None,
+                        "file_url": copy.file_url,
+                    }
+                )
+                twin.flags.copy_from_existing_file = True
+                twin.flags.ignore_permissions = True
+                twin.insert(ignore_permissions=True)
+
+
+def delete_abandoned_uploads() -> None:
+    """Daily: remove visitor uploads that were never submitted (FB-30)."""
+    cutoff = add_to_date(now_datetime(), hours=-ABANDONED_AFTER_HOURS)
+    for name in frappe.get_all(
+        "File",
+        # Only visitor uploads: private, in Attachments, attached to a form field.
+        filters={
+            "attached_to_doctype": PENDING_DOCTYPE,
+            "attached_to_field": ["is", "set"],
+            "is_private": 1,
+            "folder": "Home/Attachments",
+            "creation": ["<", cutoff],
+            "is_folder": 0,
+        },
+        pluck="name",
+        limit=5000,
+    ):
+        try:
+            frappe.delete_doc("File", name, ignore_permissions=True, force=True)
+        except Exception:
+            frappe.log_error(frappe.get_traceback(), "Forms Pro: could not delete abandoned upload")
+    frappe.db.commit()

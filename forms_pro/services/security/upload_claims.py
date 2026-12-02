@@ -73,6 +73,20 @@ def _file_fieldnames(form) -> set[str]:
 
 def assert_guest_upload_allowed() -> None:
     """Refuse an anonymous upload that does not carry a valid claim for a form."""
+    form = assert_upload_claim()
+    # FB-30: an Attach field's files go through Forms Pro's own endpoint, which
+    # checks type and size and stores them private. Frappe's upload_file would
+    # store them public, so it only serves rich-text and table uploads now.
+    fieldname = (frappe.form_dict.get("fp_field") or "").strip()
+    if any(f.fieldname == fieldname and f.fieldtype == "Attach" for f in form.fields):
+        frappe.throw(
+            _("This upload is not attached to a form you can fill in. Reload the form and try again."),
+            frappe.PermissionError,
+        )
+
+
+def assert_upload_claim():
+    """Check the upload claim on the request and return the form it is for."""
     form_id = (frappe.form_dict.get("fp_form") or "").strip()
     token = (frappe.form_dict.get("fp_upload_token") or "").strip()
     fieldname = (frappe.form_dict.get("fp_field") or "").strip()
@@ -95,3 +109,4 @@ def assert_guest_upload_allowed() -> None:
     ip = getattr(frappe.local, "request_ip", None) or "unknown"
     if not check(f"upload:{form_id}:{ip}", max_requests=30, window_seconds=60):
         frappe.throw(_("Too many uploads. Please wait a minute and try again."), frappe.PermissionError)
+    return form

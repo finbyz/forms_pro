@@ -14,6 +14,19 @@
 import { useSubmissionForm } from "@/stores/submissionForm";
 
 export function uploadEndpointFor(fieldname?: string | null): string | undefined {
+  return withClaim("/api/method/upload_file", fieldname);
+}
+
+/**
+ * Attach fields upload through Forms Pro's own endpoint (FB-17, FB-30): it
+ * checks the field's allowed types, size and number of files, refuses
+ * executables (also inside ZIP files) and stores the file private.
+ */
+export function attachEndpointFor(fieldname?: string | null): string | undefined {
+  return withClaim("/api/method/forms_pro.api.v1.public.uploads.upload_form_file", fieldname);
+}
+
+function withClaim(path: string, fieldname?: string | null): string | undefined {
   if (!fieldname) return undefined;
   const form = useSubmissionForm().formResource?.data;
   if (!form?.name || !form?.upload_token) return undefined;
@@ -23,5 +36,5 @@ export function uploadEndpointFor(fieldname?: string | null): string | undefined
     fp_upload_token: form.upload_token,
     fp_field: fieldname,
   });
-  return `/api/method/upload_file?${claim.toString()}`;
+  return `${path}?${claim.toString()}`;
 }
