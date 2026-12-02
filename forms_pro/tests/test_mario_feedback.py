@@ -111,7 +111,9 @@ class TestMarioFeedback(unittest.TestCase):
         processor.runtime = {}
         processor.record_strategy = "Create New"
         processor.warnings = []
-        for method in ("_validate_form", "_update_processing_status", "_stamp_tracking_fields", "_update_target_ref", "_mark_success", "_mark_failed", "_share_documents", "_notify_submitted"):
+        for method in ("_validate_form", "_update_processing_status", "_stamp_tracking_fields", "_update_target_ref", "_mark_success", "_mark_failed", "_share_documents", "_notify_submitted",
+                       # Steps added for FB-17/23/24/27/28; covered by their own tests.
+                       "_stamp_source", "_sync_contact", "_attach_files", "_after_submit"):
             setattr(processor, method, MagicMock())
         processor._create_submission_record = MagicMock(return_value=SimpleNamespace(name="SUBMISSION"))
         return processor

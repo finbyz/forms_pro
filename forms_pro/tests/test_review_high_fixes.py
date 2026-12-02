@@ -82,7 +82,15 @@ class TestSec08UploadClaims(FrappeTestCase):
 
     def test_a_valid_claim_is_accepted(self):
         self._claim()
-        upload_claims.assert_guest_upload_allowed()  # must not raise
+        # Attach fields now upload through forms_pro.api.v1.public.uploads
+        # (FB-30: private files, type and size rules), which checks the claim.
+        self.assertEqual(upload_claims.assert_upload_claim().name, self.form.name)
+
+    def test_an_attach_field_cannot_use_the_public_upload_path(self):
+        # FB-30: Frappe's upload_file would store the file public.
+        self._claim()
+        with self.assertRaises(frappe.PermissionError):
+            upload_claims.assert_guest_upload_allowed()
 
     def test_no_claim_is_refused(self):
         frappe.set_user("Guest")
