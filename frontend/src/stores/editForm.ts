@@ -55,7 +55,7 @@ export const useEditForm = defineStore("editForm", () => {
   // bytes -- see utils/doc_equivalence.ts for the loop the raw flag caused.
   const isUnsaved = computed(
     () =>
-      Boolean(formResource.value?.isDirty) &&
+      Boolean(formResource.value?.doc && formResource.value?.originalDoc) &&
       !sameDoc(formResource.value?.doc, formResource.value?.originalDoc)
   );
   const isLoading = computed(() => formResource.value?.loading || false);
@@ -435,6 +435,9 @@ export const useEditForm = defineStore("editForm", () => {
     await latest.fetch();
     if (latest.data?.modified) {
       formResource.value.doc.modified = latest.data.modified;
+      if (formResource.value.originalDoc) {
+        formResource.value.originalDoc.modified = latest.data.modified;
+      }
     }
   }
 
@@ -636,14 +639,20 @@ export const useEditForm = defineStore("editForm", () => {
       publishState.value = res.data ?? null;
       // The server has published it; mark the saved copy too, or the header
       // compares the two, finds is_published differs and shows "Unsaved".
+      // Also update active_version and modified so the next autosave does
+      // not send a stale version id and overwrite the newly published version.
+      const activeVersion = res.data?.active_version;
       if (formResource.value?.doc) {
         formResource.value.doc.is_published = 1;
         formResource.value.doc.status = "Published";
+        if (activeVersion) formResource.value.doc.active_version = activeVersion;
       }
       if (formResource.value?.originalDoc) {
         formResource.value.originalDoc.is_published = 1;
         formResource.value.originalDoc.status = "Published";
+        if (activeVersion) formResource.value.originalDoc.active_version = activeVersion;
       }
+      await refreshModifiedTimestamp();
       for (const warning of res.data?.mapping_warnings ?? []) {
         toast.warning("Unmapped form field", { description: warning.message });
       }
@@ -689,6 +698,7 @@ export const useEditForm = defineStore("editForm", () => {
         formResource.value.originalDoc.is_published = 0;
         formResource.value.originalDoc.status = "Draft";
       }
+      await refreshModifiedTimestamp();
       toast.info("Form unpublished - it is no longer accepting responses");
     } catch (error: any) {
       toast.error("Failed to unpublish form", {

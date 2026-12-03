@@ -120,19 +120,28 @@ const isDisabled = computed(() => props.disabled || !!fieldData.value.read_only)
         </div>
 
         <!-- consent: checkbox with a linked label (FB-18); the label is the text -->
-        <div v-else-if="layout === 'consent'" class="w-full flex flex-col gap-1 my-1">
-            <input
+        <div v-else-if="layout === 'consent'" class="w-full flex flex-col gap-2 my-1">
+            <div
                 v-if="inEditMode"
-                type="text"
-                placeholder="I agree to the {link}"
-                :value="fieldData.label"
-                class="bg-transparent border-none outline-none text-base focus:ring-0 w-full px-0 py-1"
-                @input="fieldData.label = ($event.target as HTMLInputElement).value"
-            />
+                class="flex items-center gap-2 border-b border-dashed border-outline-gray-2 pb-1.5"
+            >
+                <input
+                    type="text"
+                    placeholder="I agree to the {link}"
+                    :value="fieldData.label"
+                    aria-label="Consent text"
+                    class="bg-transparent border-none outline-none text-sm text-ink-gray-7 focus:ring-0 w-full px-0 py-0.5"
+                    @input="fieldData.label = ($event.target as HTMLInputElement).value"
+                />
+                <span class="shrink-0 rounded bg-surface-gray-2 px-1.5 py-0.5 text-[11px] font-mono text-ink-gray-5">
+                    {link}
+                </span>
+            </div>
             <RenderField
                 v-model="modelValue"
                 :field="fieldData"
                 :in-edit-mode="inEditMode"
+                :has-error="Boolean(error) && !inEditMode"
                 :class="{ 'pointer-events-none': inEditMode }"
                 :disabled="isDisabled"
             />

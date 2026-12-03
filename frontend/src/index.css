@@ -325,7 +325,7 @@
   border-radius: var(--fp-card-radius);
 }
 
-.fp-themed :where(input, select, textarea) {
+.fp-themed :where(input:not([type="checkbox"]):not([type="radio"]), select, textarea) {
   font-family: var(--fp-font-family), ui-sans-serif, system-ui, sans-serif;
   font-size: var(--fp-font-size);
   border-radius: var(--fp-input-radius);
@@ -333,9 +333,37 @@
   color: var(--fp-text-color);
 }
 
-.fp-themed :where(input, select, textarea):focus {
+.fp-themed :where(input:not([type="checkbox"]):not([type="radio"]), select, textarea):focus {
   border-color: var(--fp-input-focus-color);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--fp-input-focus-color) 25%, transparent);
+}
+
+.fp-themed .fp-consent {
+  border-color: var(--fp-input-border-color);
+  accent-color: var(--fp-primary-color);
+}
+
+.fp-themed .fp-consent:checked {
+  background-color: var(--fp-primary-color);
+  border-color: var(--fp-primary-color);
+}
+
+.fp-themed .fp-consent:focus-visible {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--fp-input-focus-color) 30%, transparent);
+}
+
+.fp-themed .fp-consent-link {
+  color: var(--fp-primary-color);
+  text-decoration-color: color-mix(in srgb, var(--fp-primary-color) 55%, transparent);
+}
+
+.fp-themed .fp-consent-link:hover {
+  color: var(--fp-primary-hover-color);
+  text-decoration-color: var(--fp-primary-hover-color);
+}
+
+.fp-themed .fp-radio {
+  accent-color: var(--fp-primary-color);
 }
 
 /*

@@ -10,7 +10,7 @@ import {
 import { FormControl, Popover, Button } from "frappe-ui";
 
 import type { FormField } from "@/types/formfield";
-import { getFieldnamesInSection } from "@/utils/conditionals";
+import { getFieldnamesInSection, isBooleanFieldType } from "@/utils/conditionals";
 
 const editFormStore = useEditForm();
 
@@ -173,14 +173,14 @@ const getConditionFieldOptions = (fieldname: string) => {
     const field = getConditionField(fieldname);
     if (!field) return null;
 
-    if (field.fieldtype === "Check" || field.fieldtype === "Checkbox" || field.fieldtype === "Switch") {
+    if (isBooleanFieldType(field.fieldtype)) {
         return [
             { label: "Checked (1)", value: "1" },
             { label: "Unchecked (0)", value: "0" },
         ];
     }
 
-    if (field.fieldtype === "Select" && field.options) {
+    if ((String(field.fieldtype) === "Select" || String(field.fieldtype) === "Radio") && field.options) {
         const lines = typeof field.options === "string" ? field.options.split("\n") : [];
         const opts = lines.map((line: string) => line.trim()).filter(Boolean);
         if (opts.length > 0) {

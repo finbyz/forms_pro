@@ -68,6 +68,44 @@ const isNumberField = computed(
     () => ["Number", "Currency"].includes(String(editFormStore.selectedField?.fieldtype ?? ""))
 );
 
+const NO_PLACEHOLDER_TYPES = new Set([
+    "Consent",
+    "Checkbox",
+    "Switch",
+    "Radio",
+    "Rating",
+    "Attach",
+    "Paragraph",
+    "Heading 1",
+    "Heading 2",
+    "Heading 3",
+    "Page Break",
+    "Subscriptions",
+    "Table",
+]);
+
+const TEXT_LENGTH_TYPES = new Set([
+    "Data",
+    "Email",
+    "Phone",
+    "URL",
+    "Password",
+    "Textarea",
+    "Text Editor",
+]);
+
+const showsPlaceholder = computed(
+    () => !NO_PLACEHOLDER_TYPES.has(String(editFormStore.selectedField?.fieldtype ?? ""))
+);
+
+const showsMaxLength = computed(
+    () => TEXT_LENGTH_TYPES.has(String(editFormStore.selectedField?.fieldtype ?? ""))
+);
+
+const isConsentField = computed(
+    () => String(editFormStore.selectedField?.fieldtype ?? "") === "Consent"
+);
+
 /**
  * Languages, for the default-value picker. Fetched once and shared with the
  * Language field itself.
@@ -107,6 +145,7 @@ const fieldProperties = computed(() => {
             props: {
                 type: "text",
                 label: "Label",
+                description: isConsentField.value ? "Put {link} where the link text should appear." : undefined,
                 required: true,
                 variant: "outline",
             },
@@ -124,6 +163,7 @@ const fieldProperties = computed(() => {
         {
             fieldname: "placeholder",
             component: FormControl,
+            visible: showsPlaceholder.value,
             props: {
                 type: "text",
                 label: "Placeholder Text",
@@ -163,6 +203,7 @@ const fieldProperties = computed(() => {
         {
             fieldname: "max_length",
             component: FormControl,
+            visible: showsMaxLength.value,
             props: {
                 type: "number",
                 label: "Max Characters",

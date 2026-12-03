@@ -25,6 +25,10 @@ const props = defineProps({
         type: Boolean,
         default: false,
     },
+    hasError: {
+        type: Boolean,
+        default: false,
+    },
 });
 
 const value = defineModel();
@@ -68,6 +72,7 @@ const boundValue = computed({
         :options="resolvedOptions"
         :in-edit-mode="props.inEditMode"
         :disabled="props.disabled"
+        :has-error="props.field.fieldtype === 'Consent' ? props.hasError : undefined"
         :placeholder="props.field.placeholder || undefined"
         :maxlength="props.field.max_length ? Number(props.field.max_length) : undefined"
         v-bind="getComponent.props"

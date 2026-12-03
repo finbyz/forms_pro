@@ -21,7 +21,8 @@ function redirectToLogin() {
 </script>
 <template>
     <div class="max-w-2xl mx-auto flex justify-between items-center">
-        <img :src="brandLogo.data" alt="Brand Logo" class="w-10 h-10" />
+        <img v-if="brandLogo.data" :src="brandLogo.data" alt="Brand Logo" class="w-10 h-10 object-contain" />
+        <div v-else class="w-10 h-10" aria-hidden="true" />
         <div>
             <Popover v-if="session.user">
                 <template #target="{ togglePopover }">

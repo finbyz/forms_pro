@@ -4,58 +4,83 @@
  * "I accept the {link}" with link text "privacy policy". Without "{link}" in
  * the label, the link is added after it.
  */
-import { computed } from "vue";
-import { parseFieldSettings } from "@/utils/fieldSettings";
+import { computed, useId } from "vue";
+import { ExternalLink } from "@lucide/vue";
+import { buildConsentSegments } from "@/utils/fieldSettings";
 
 const props = defineProps<{
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     field: Record<string, any>;
     disabled?: boolean;
     inEditMode?: boolean;
+    hasError?: boolean;
 }>();
 
 const model = defineModel<boolean>();
-
-const consent = computed(() => parseFieldSettings(props.field?.field_settings).consent ?? {});
-const linkText = computed(() => props.field?._consent_link_text || consent.value.link_text || "");
-const linkUrl = computed(() => {
-    const url = String(consent.value.link_url || "").trim();
-    return /^https?:\/\//i.test(url) ? url : "";
-});
-
-/** The label split around "{link}", so the link sits where the author put it. */
-const parts = computed(() => {
-    const label = String(props.field?.label ?? "");
-    const at = label.indexOf("{link}");
-    if (at === -1) return { before: label, after: "", inline: false };
-    return { before: label.slice(0, at), after: label.slice(at + 6), inline: true };
-});
+const inputId = useId();
+const segments = computed(() => buildConsentSegments(props.field));
 </script>
 
 <template>
-    <label class="flex items-start gap-2 cursor-pointer" :class="{ 'pointer-events-none': inEditMode }">
-        <input
-            type="checkbox"
-            class="fp-consent mt-1 h-4 w-4 shrink-0"
-            :checked="!!model"
-            :disabled="disabled || inEditMode"
-            @change="model = ($event.target as HTMLInputElement).checked"
-        />
-        <span class="text-base text-ink-gray-8">
-            {{ parts.before
-            }}<template v-if="linkText"
-                ><template v-if="!parts.inline">&nbsp;</template
-                ><a
-                    v-if="linkUrl"
-                    :href="linkUrl"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="underline"
-                    @click.stop
-                    >{{ linkText }}</a
-                ><span v-else>{{ linkText }}</span></template
-            >{{ parts.after }}
-            <span v-if="field.reqd" class="text-red-500" aria-hidden="true">*</span>
-        </span>
-    </label>
+    <div
+        class="fp-consent-card rounded-lg border px-3.5 py-3 transition-colors duration-150"
+        :class="[
+            hasError
+                ? 'border-red-400 bg-red-50/40'
+                : model
+                  ? 'border-outline-gray-4 bg-surface-white shadow-2xs'
+                  : 'border-outline-gray-2 bg-surface-gray-1/60 hover:border-outline-gray-3 hover:bg-surface-gray-1',
+            { 'opacity-60': disabled && !inEditMode, 'pointer-events-none': inEditMode },
+        ]"
+    >
+        <div class="flex items-start gap-3">
+            <div class="relative flex items-center justify-center mt-0.5 shrink-0">
+                <input
+                    :id="inputId"
+                    type="checkbox"
+                    class="fp-consent appearance-none h-[18px] w-[18px] rounded-[5px] border border-outline-gray-4 bg-surface-white transition-colors duration-150 cursor-pointer checked:border-ink-gray-9 checked:bg-ink-gray-9 hover:border-outline-gray-5 focus:outline-none focus-visible:ring-2 focus-visible:ring-ink-gray-9/25 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:bg-surface-gray-2"
+                    :checked="!!model"
+                    :disabled="disabled || inEditMode"
+                    :aria-label="field?.label || 'Consent'"
+                    :aria-invalid="hasError || undefined"
+                    @change="model = ($event.target as HTMLInputElement).checked"
+                />
+                <svg
+                    v-if="model"
+                    class="fp-consent-check pointer-events-none absolute w-3 h-3 text-white"
+                    viewBox="0 0 12 10"
+                    fill="none"
+                    aria-hidden="true"
+                >
+                    <path
+                        d="M1 5.2L4.2 8.4L11 1.5"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                    />
+                </svg>
+            </div>
+            <div class="text-sm sm:text-[15px] leading-relaxed text-ink-gray-8 min-w-0">
+                <template v-for="(seg, idx) in segments" :key="idx"
+                    ><a
+                        v-if="seg.type === 'link'"
+                        :href="seg.url"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="fp-consent-link font-medium text-blue-600 hover:text-blue-700 underline underline-offset-2 decoration-blue-600/50 hover:decoration-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/30 rounded-xs transition-colors"
+                        >{{ seg.text }}<ExternalLink
+                            class="inline-block w-3.5 h-3.5 ml-0.5 -mt-0.5 align-middle opacity-80"
+                            aria-hidden="true" /></a
+                    ><label
+                        v-else
+                        :for="inputId"
+                        class="select-none"
+                        :class="disabled || inEditMode ? 'cursor-default' : 'cursor-pointer'"
+                        >{{ seg.text }}</label
+                    ></template
+                ><span v-if="field?.reqd" class="text-red-500 font-medium ml-0.5" aria-hidden="true">*</span>
+            </div>
+        </div>
+    </div>
 </template>

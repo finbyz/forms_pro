@@ -38,7 +38,11 @@ MAX_FILES_CEILING = 20
 
 def settings_of(field: Any) -> dict:
     """The parsed settings of a Form Field row or a snapshot dict; {} when unset or unreadable."""
-    raw = field.get("field_settings") if hasattr(field, "get") else None
+    raw = (
+        field.get("field_settings")
+        if hasattr(field, "get")
+        else getattr(field, "field_settings", None)
+    )
     if isinstance(raw, dict):
         return raw
     if not raw:

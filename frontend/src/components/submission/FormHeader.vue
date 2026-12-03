@@ -59,22 +59,23 @@ function hasContent(html?: string | null): boolean {
     </div>
 
     <!-- Default full header (step 1 or single-step) -->
-    <div v-else-if="store.formResource.data" class="flex flex-col gap-4 text-ink-gray-8">
+    <div v-else-if="store.formResource.data" class="flex flex-col gap-3 text-ink-gray-8">
         <h1 class="text-3xl font-bold">
             {{ store.formResource.data.title }}
         </h1>
         <!-- The first step's own heading, as every later step has one. -->
         <h2
             v-if="store.isMultiStep"
-            class="text-2xl font-bold text-ink-gray-9 tracking-tight break-words -mt-2"
+            class="text-2xl font-bold text-ink-gray-9 tracking-tight break-words -mt-1"
         >
             {{ store.steps[0]?.label || "Step 1" }}
         </h2>
         <TextEditor
+            v-if="hasContent(store.formResource.data?.description)"
             :content="store.formResource.data?.description"
             editor-class="h-fit !w-full form-description !px-0 max-w-full max-h-full"
             :editable="false"
         />
-        <hr />
+        <hr class="border-outline-gray-1" />
     </div>
 </template>

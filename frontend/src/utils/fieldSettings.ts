@@ -22,6 +22,146 @@ export type ConsentSettings = {
   link_url?: string;
 };
 
+export type ConsentSegment =
+  | { type: "text"; text: string }
+  | { type: "link"; text: string; url: string };
+
+/**
+ * Normalize a URL pasted or typed into a Consent link field or consent notice.
+ * Accepts http(s):// URLs, site-relative /paths (not protocol-relative //),
+ * and bare web domains like "megasol.ch/privacy" (upgraded to https://).
+ * Rejects unsafe schemes (javascript:, data:, vbscript:, etc.).
+ */
+export function normalizeConsentUrl(raw: unknown): string {
+  const cleaned = String(raw ?? "")
+    .replace(/[\u200B-\u200D\uFEFF\r\n]+/g, "")
+    .trim();
+  if (!cleaned || /[\s<>]/.test(cleaned)) return "";
+
+  if (cleaned.startsWith("/")) {
+    return cleaned.startsWith("//") ? "" : cleaned;
+  }
+
+  if (/^[a-z][a-z0-9+.-]*:/i.test(cleaned)) {
+    if (!/^https?:\/\//i.test(cleaned)) return "";
+    try {
+      const parsed = new URL(cleaned);
+      if (parsed.username || parsed.password || !parsed.hostname) return "";
+      return cleaned;
+    } catch {
+      return "";
+    }
+  }
+
+  try {
+    const candidate = `https://${cleaned}`;
+    const parsed = new URL(candidate);
+    if (
+      parsed.username ||
+      parsed.password ||
+      !parsed.hostname ||
+      (!parsed.hostname.includes(".") && parsed.hostname !== "localhost")
+    ) {
+      return "";
+    }
+    return candidate;
+  } catch {
+    return "";
+  }
+}
+
+export function isValidConsentUrlInput(raw: unknown): boolean {
+  const trimmed = String(raw ?? "")
+    .replace(/[\u200B-\u200D\uFEFF\r\n]+/g, "")
+    .trim();
+  return !trimmed || normalizeConsentUrl(trimmed) !== "";
+}
+
+const INLINE_URL_RE = /(https?:\/\/[^\s<>]+)/gi;
+
+function pushTextWithInlineLinks(segments: ConsentSegment[], text: string) {
+  if (!text) return;
+  let lastIndex = 0;
+  for (const match of text.matchAll(INLINE_URL_RE)) {
+    const start = match.index ?? 0;
+    let rawUrl = match[0];
+    let trailing = "";
+    const punctMatch = /[.,;:!?)]+$/.exec(rawUrl);
+    if (punctMatch) {
+      trailing = punctMatch[0];
+      rawUrl = rawUrl.slice(0, -trailing.length);
+    }
+    const safeUrl = normalizeConsentUrl(rawUrl);
+    if (start > lastIndex) {
+      segments.push({ type: "text", text: text.slice(lastIndex, start) });
+    }
+    if (safeUrl) {
+      segments.push({ type: "link", text: rawUrl, url: safeUrl });
+    } else {
+      segments.push({ type: "text", text: rawUrl });
+    }
+    if (trailing) {
+      segments.push({ type: "text", text: trailing });
+    }
+    lastIndex = start + match[0].length;
+  }
+  if (lastIndex < text.length) {
+    segments.push({ type: "text", text: text.slice(lastIndex) });
+  }
+}
+
+/**
+ * Split a Consent field's label and consent settings into renderable text/link
+ * segments. Replaces `{link}` with the configured link text/URL; without
+ * `{link}` in the label, appends the link at the end (FB-18). Also turns any
+ * URL pasted directly into the label text into a clickable link.
+ */
+export function buildConsentSegments(field: Record<string, any> | undefined | null): ConsentSegment[] {
+  const consent = parseFieldSettings(field?.field_settings).consent ?? {};
+  const linkUrl = normalizeConsentUrl(consent.link_url);
+  const rawLinkText = String(field?._consent_link_text || consent.link_text || "").trim();
+  const displayLinkText = rawLinkText || (linkUrl ? String(consent.link_url || "").trim() : "");
+  const label = String(field?.label ?? "");
+
+  const segments: ConsentSegment[] = [];
+  const appendConfiguredLink = () => {
+    if (!displayLinkText) return;
+    if (linkUrl) {
+      segments.push({ type: "link", text: displayLinkText, url: linkUrl });
+    } else {
+      segments.push({ type: "text", text: displayLinkText });
+    }
+  };
+
+  if (label.includes("{link}")) {
+    const chunks = label.split("{link}");
+    chunks.forEach((chunk, index) => {
+      pushTextWithInlineLinks(segments, chunk);
+      if (index < chunks.length - 1) appendConfiguredLink();
+    });
+  } else {
+    pushTextWithInlineLinks(segments, label);
+    if (displayLinkText && (linkUrl || rawLinkText)) {
+      if (label && !/\s$/.test(label)) {
+        segments.push({ type: "text", text: " " });
+      }
+      appendConfiguredLink();
+    }
+  }
+  return segments;
+}
+
+/** Plain-text label for validation messages on a Consent field. */
+export function formatConsentLabel(field: Record<string, any> | undefined | null): string {
+  const label = String(field?.label ?? "");
+  const consent = parseFieldSettings(field?.field_settings).consent ?? {};
+  const linkText = String(
+    field?._consent_link_text || consent.link_text || consent.link_url || ""
+  ).trim();
+  if (!label.includes("{link}")) return label || linkText;
+  return label.replaceAll("{link}", linkText).replace(/\s+/g, " ").trim();
+}
+
 export type FieldTranslation = {
   label?: string;
   description?: string;

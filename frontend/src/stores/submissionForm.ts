@@ -14,7 +14,7 @@ import { useFormSteps } from "@/composables/useFormSteps";
 import { validatePhoneWithServer } from "@/utils/phone_validation";
 import { extractTrackingMetadata, type TrackingMetadata } from "@/utils/tracking";
 import { pickLanguage, t, translateForm, type Lang } from "@/utils/formI18n";
-import { parseFieldSettings } from "@/utils/fieldSettings";
+import { formatConsentLabel } from "@/utils/fieldSettings";
 
 export type UserSubmission = {
   name: string;
@@ -445,9 +445,15 @@ export const useSubmissionForm = defineStore("submissionForm", () => {
         for (const message of errors.value) {
           const lower = message.toLowerCase();
           const field = (formResource.value?.data?.fields || []).find(
-            (f: FormField) =>
-              (f.label && lower.startsWith(String(f.label).toLowerCase())) ||
-              (f.fieldname && lower.includes(String(f.fieldname).toLowerCase()))
+            (f: FormField) => {
+              const label = fieldLabel(f).toLowerCase();
+              const rawLabel = String(f.label || "").toLowerCase();
+              return (
+                (label && lower.startsWith(label)) ||
+                (rawLabel && lower.startsWith(rawLabel)) ||
+                (f.fieldname && lower.includes(String(f.fieldname).toLowerCase()))
+              );
+            }
           );
           if (field && !byField[field.fieldname]) byField[field.fieldname] = message;
         }
@@ -548,11 +554,10 @@ export const useSubmissionForm = defineStore("submissionForm", () => {
 
   /** The label as the visitor reads it: a consent's "{link}" becomes its link text. */
   function fieldLabel(field: FormField): string {
-    const label = String(field.label ?? "");
-    if (!label.includes("{link}")) return label;
-    const consent = parseFieldSettings(field.field_settings).consent ?? {};
-    const linkText = (field as any)._consent_link_text || consent.link_text || "";
-    return label.replace("{link}", linkText).replace(/\s+/g, " ").trim();
+    if (field.fieldtype === "Consent" || String(field.label ?? "").includes("{link}")) {
+      return formatConsentLabel(field);
+    }
+    return String(field.label ?? "");
   }
 
   function validateValues(fieldsToValidate?: FormField[]) {

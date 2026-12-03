@@ -8,6 +8,7 @@ import { useGroupedRows } from "@/composables/useGroupedRows";
 import type { FormField } from "@/types/formfield";
 import { t } from "@/utils/formI18n";
 import { escapeHtml } from "@/utils/escapeHtml";
+import { normalizeConsentUrl } from "@/utils/fieldSettings";
 
 const store = useSubmissionForm();
 
@@ -52,10 +53,12 @@ const consentNotice = computed(() => {
     const data = store.formResource?.data;
     if (!data?.show_consent_notice) return "";
     const text = String(data.consent_notice || data.default_consent_notice || t(lang.value, "consent_notice"));
-    const link = (url: string, label: string) =>
-        /^https?:\/\//i.test(url)
-            ? `<a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="underline">${escapeHtml(label)}</a>`
+    const link = (url: string, label: string) => {
+        const safe = normalizeConsentUrl(url);
+        return safe
+            ? `<a href="${escapeHtml(safe)}" target="_blank" rel="noopener noreferrer" class="fp-consent-link font-medium text-blue-600 hover:text-blue-700 underline underline-offset-2">${escapeHtml(label)}</a>`
             : escapeHtml(label);
+    };
     return escapeHtml(text)
         .replace("{terms}", link(String(data.terms_url || ""), t(lang.value, "terms")))
         .replace("{privacy}", link(String(data.privacy_url || ""), t(lang.value, "privacy")));
@@ -117,7 +120,7 @@ const consentNotice = computed(() => {
         />
 
         <!-- Footer: progress pills left, buttons right -->
-        <div class="flex items-center justify-between mt-4">
+        <div class="flex items-center justify-between mt-6 pt-4 border-t border-outline-gray-1">
             <!-- Progress pills -->
             <div v-if="store.isMultiStep" class="flex items-center gap-1.5">
                 <div

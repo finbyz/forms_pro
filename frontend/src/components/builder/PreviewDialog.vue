@@ -8,7 +8,8 @@ import PageBreak from "@/components/fields/PageBreak.vue";
 import StepIndicator from "@/components/submission/StepIndicator.vue";
 import { useFormSteps } from "@/composables/useFormSteps";
 import { useGroupedRows } from "@/composables/useGroupedRows";
-import { shouldFieldBeVisible, shouldFieldBeRequired } from "@/utils/conditionals";
+import { shouldFieldBeVisible, shouldFieldBeRequired, isBooleanFieldType, toBoolean } from "@/utils/conditionals";
+import { formatConsentLabel } from "@/utils/fieldSettings";
 import { validatePhoneWithServer } from "@/utils/phone_validation";
 import type { FormField } from "@/types/formfield";
 
@@ -66,7 +67,9 @@ function initializePreview() {
 
   const vals: Record<string, any> = {};
   for (const field of allFields.value) {
-    vals[field.fieldname] = field.default ?? "";
+    vals[field.fieldname] = isBooleanFieldType(field.fieldtype)
+      ? toBoolean(field.default)
+      : (field.default ?? "");
   }
   previewValues.value = vals;
 }
@@ -142,15 +145,17 @@ function validateStepFields(fieldsToValidate?: FormField[]): boolean {
 
     const isRequired = isFieldRequired(field);
     const value = previewValues.value[field.fieldname];
+    const isEmpty =
+      field.fieldtype === "Switch"
+        ? value === undefined || value === null || value === ""
+        : !value || (Array.isArray(value) && value.length === 0) || value === "[]";
 
-    if (
-      isRequired &&
-      (value === undefined ||
-        value === null ||
-        value === "" ||
-        (Array.isArray(value) && value.length === 0))
-    ) {
-      previewErrors.value.push(`${field.label} is required`);
+    if (isRequired && isEmpty) {
+      const displayLabel =
+        field.fieldtype === "Consent" || String(field.label ?? "").includes("{link}")
+          ? formatConsentLabel(field)
+          : field.label;
+      previewErrors.value.push(`${displayLabel} is required`);
       return;
     }
 

@@ -38,8 +38,9 @@ def _visible_label(field: Any) -> str:
         return label
     from forms_pro.services.field_settings import settings_of
 
-    link_text = (settings_of(field).get("consent") or {}).get("link_text") or ""
-    return " ".join(label.replace("{link}", link_text).split())
+    consent = settings_of(field).get("consent") or {}
+    link_text = consent.get("link_text") or consent.get("link_url") or ""
+    return " ".join(label.replace("{link}", str(link_text).strip()).split())
 
 
 def _attachment_error(form: "Form", field: Any, value: Any) -> str | None:
@@ -95,7 +96,7 @@ def _evaluate_conditions(conditions: list[dict], form_data: dict, field_map: dic
         actual = _coerce_field_value(form_data.get(fieldname), field.fieldtype)
         expected = _coerce_field_value(expected_raw, field.fieldtype)
 
-        is_bool = field.fieldtype in ("Switch", "Checkbox", "Check")
+        is_bool = field.fieldtype in _BOOLEAN_FIELDTYPES
         is_num = isinstance(actual, (int, float)) and isinstance(expected, (int, float))
 
         if operator == "Is":

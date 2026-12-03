@@ -129,7 +129,7 @@ const languages = computed<Lang[]>(() => formLanguages(submissionFormStore.formR
 <template>
     <div
         ref="themeRoot"
-        class="fp-public-form p-4 sm:p-8 bg-surface-gray-1 space-y-8 sm:space-y-16"
+        class="fp-public-form p-4 sm:p-8 bg-surface-gray-1 space-y-6 sm:space-y-8"
         :class="{ 'min-h-svh': !isEmbedded }"
     >
         <PageHeader />
@@ -159,11 +159,11 @@ const languages = computed<Lang[]>(() => formLanguages(submissionFormStore.formR
             class="form-container-simple"
         />
         <div v-else>
-            <div class="px-4 sm:px-8 my-6">
+            <div
+                v-if="submissionFormStore.isMultiStep && submissionFormStore.inFormFillingState"
+                class="px-4 sm:px-8 my-6"
+            >
                 <StepIndicator
-                    v-if="
-                        submissionFormStore.isMultiStep && submissionFormStore.inFormFillingState
-                    "
                     :steps="submissionFormStore.steps"
                     :currentIndex="submissionFormStore.currentStepIndex"
                     :values="submissionFormStore.fields"

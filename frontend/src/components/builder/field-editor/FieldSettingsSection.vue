@@ -14,6 +14,8 @@ import {
     DEFAULT_MAX_SIZE_MB,
     DEFAULT_UPLOAD_TYPES,
     UPLOAD_TYPE_CHOICES,
+    isValidConsentUrlInput,
+    normalizeConsentUrl,
     parseFieldSettings,
     serializeFieldSettings,
     type FieldSettings,
@@ -72,6 +74,33 @@ function setConsent(key: "link_text" | "link_url", value: string) {
     update((s) => {
         s.consent = { ...(s.consent || {}), [key]: value };
     });
+}
+const consentLinkUrlRaw = computed(() => String(settings.value.consent?.link_url ?? ""));
+const consentPreviewUrl = computed(() => normalizeConsentUrl(consentLinkUrlRaw.value));
+const consentUrlInvalid = computed(
+    () => Boolean(consentLinkUrlRaw.value.trim()) && !isValidConsentUrlInput(consentLinkUrlRaw.value)
+);
+function normalizeConsentUrlOnBlur() {
+    const raw = consentLinkUrlRaw.value;
+    const normalized = normalizeConsentUrl(raw);
+    if (normalized && normalized !== raw) {
+        setConsent("link_url", normalized);
+    } else if (raw !== raw.trim()) {
+        setConsent("link_url", raw.trim());
+    }
+}
+function onConsentUrlPaste(event: ClipboardEvent) {
+    const input = event.target as HTMLInputElement | null;
+    const pasted = event.clipboardData?.getData("text");
+    if (!input || !pasted) return;
+    const replacesAll =
+        (input.selectionStart ?? 0) === 0 && (input.selectionEnd ?? 0) === input.value.length;
+    if (!replacesAll) return;
+    const normalized = normalizeConsentUrl(pasted);
+    if (normalized && normalized !== pasted) {
+        event.preventDefault();
+        setConsent("link_url", normalized);
+    }
 }
 
 /* FB-17 upload rules */
@@ -247,21 +276,43 @@ function toggleTopic(topic: string, on: boolean) {
             </div>
 
             <!-- FB-18 consent link -->
-            <div v-if="fieldtype === 'Consent'" class="flex flex-col gap-2">
+            <div v-if="fieldtype === 'Consent'" class="flex flex-col gap-2.5" data-testid="consent-settings">
                 <FormControl
                     type="text"
                     label="Link text"
-                    description="Put {link} in the label where the link goes."
+                    placeholder="privacy policy"
+                    description="Put {link} in the label where the link goes (or leave out {link} to add it at the end)."
                     :model-value="settings.consent?.link_text ?? ''"
                     @update:model-value="setConsent('link_text', $event)"
                 />
-                <FormControl
-                    type="text"
-                    label="Link URL"
-                    placeholder="https://"
-                    :model-value="settings.consent?.link_url ?? ''"
-                    @update:model-value="setConsent('link_url', $event)"
-                />
+                <div class="flex flex-col gap-1">
+                    <div class="flex items-center justify-between gap-2">
+                        <label class="text-xs font-medium text-ink-gray-6">Link URL</label>
+                        <a
+                            v-if="consentPreviewUrl"
+                            :href="consentPreviewUrl"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="inline-flex items-center gap-1 text-xs font-medium text-blue-600 hover:text-blue-700 hover:underline"
+                        >
+                            Test link ↗
+                        </a>
+                    </div>
+                    <FormControl
+                        type="text"
+                        placeholder="https://example.com/privacy"
+                        :model-value="consentLinkUrlRaw"
+                        @update:model-value="setConsent('link_url', $event)"
+                        @paste="onConsentUrlPaste"
+                        @blur="normalizeConsentUrlOnBlur"
+                    />
+                    <p v-if="consentUrlInvalid" class="text-xs text-red-600">
+                        Enter a valid web address (e.g. https://example.com/privacy or /privacy).
+                    </p>
+                    <p v-else class="text-xs text-ink-gray-5">
+                        Paste a full URL (https://...) or site path (/privacy).
+                    </p>
+                </div>
             </div>
 
             <!-- FB-17 upload rules -->
