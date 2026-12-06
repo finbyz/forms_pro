@@ -1,0 +1,38 @@
+{0}: upload at most {1} files.,{0}: Höchstens {1} Dateien hochladen.
+{0}: a file is missing. Please upload it again.,{0}: Eine Datei fehlt. Bitte laden Sie sie erneut hoch.
+{0} must be a valid email address,{0} muss eine gültige E-Mail-Adresse sein
+Phone Number {0} set in field {1} is not valid.,Die Telefonnummer {0} im Feld {1} ist ungültig.
+{0} must be {1} characters or fewer,{0} darf höchstens {1} Zeichen lang sein
+{0} must be an amount,{0} muss ein Betrag sein
+{0} cannot be negative,{0} darf nicht negativ sein
+{0} must be a valid URL,{0} muss eine gültige URL sein
+{0} must be a number,{0} muss eine Zahl sein
+{0} is too long. Please keep it to {1} characters or fewer.,{0} ist zu lang. Bitte höchstens {1} Zeichen verwenden.
+{0} is required,{0} ist erforderlich
+"This form is un-published, so responses are no longer being collected.","Dieses Formular ist nicht mehr veröffentlicht, Antworten werden nicht mehr gesammelt."
+This form has been archived and is no longer accepting responses.,Dieses Formular wurde archiviert und nimmt keine Antworten mehr an.
+This form does not accept partial submissions.,Dieses Formular nimmt keine unvollständigen Antworten an.
+The server was busy and could not save your response. Please submit again.,Der Server war ausgelastet und konnte Ihre Antwort nicht speichern. Bitte senden Sie sie erneut.
+One of your answers is longer than this form can store. Please shorten it.,"Eine Ihrer Antworten ist länger, als dieses Formular speichern kann. Bitte kürzen Sie sie."
+One of your selections is no longer available. Please re-pick it and submit again.,Eine Ihrer Auswahlen ist nicht mehr verfügbar. Bitte wählen Sie neu und senden Sie erneut.
+This upload is not attached to a form you can fill in. Reload the form and try again.,"Dieser Upload gehört zu keinem Formular, das Sie ausfüllen können. Laden Sie das Formular neu und versuchen Sie es erneut."
+Choose a file to upload.,Wählen Sie eine Datei zum Hochladen.
+{0} cannot be uploaded here. Allowed file types: {1}.,{0} kann hier nicht hochgeladen werden. Erlaubte Dateitypen: {1}.
+File type not allowed,Dateityp nicht erlaubt
+{0} is a program and cannot be uploaded.,{0} ist ein Programm und kann nicht hochgeladen werden.
+{0} is larger than {1} MB.,{0} ist grösser als {1} MB.
+File too large,Datei zu gross
+{0} is not a valid {1} file.,{0} ist keine gültige {1}-Datei.
+{0} contains too many files.,{0} enthält zu viele Dateien.
+{0} is too large once unpacked.,{0} ist entpackt zu gross.
+{0} is password protected. Upload it without a password.,{0} ist passwortgeschützt. Laden Sie die Datei ohne Passwort hoch.
+"{0} contains {1}, which is not allowed.","{0} enthält {1}, das nicht erlaubt ist."
+{0} is damaged and cannot be opened. Please check the file and upload it again.,{0} ist beschädigt und kann nicht geöffnet werden. Bitte prüfen Sie die Datei und laden Sie sie erneut hoch.
+{0} is damaged and cannot be opened. Please save the PDF again and upload it once more.,{0} ist beschädigt und kann nicht geöffnet werden. Speichern Sie das PDF neu und laden Sie es erneut hoch.
+Damaged PDF,Beschädigtes PDF
+Uploads are not available right now. Please try again later.,Uploads sind im Moment nicht verfügbar. Bitte versuchen Sie es später erneut.
+{0} could not be checked for viruses. Please try again later.,{0} konnte nicht auf Viren geprüft werden. Bitte versuchen Sie es später erneut.
+{0} was refused by the virus scan.,{0} wurde vom Virenscan abgelehnt.
+You have uploaded too much in the last hour. Please try again later.,Sie haben in der letzten Stunde zu viel hochgeladen. Bitte versuchen Sie es später erneut.
+Uploads are not possible right now. Please try again later.,Uploads sind im Moment nicht möglich. Bitte versuchen Sie es später erneut.
+Too many uploads. Please wait a minute and try again.,Zu viele Uploads. Bitte warten Sie eine Minute und versuchen Sie es erneut.

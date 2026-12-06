@@ -31,9 +31,17 @@ def _coerce_boolean(value: Any) -> bool:
     return bool(value)
 
 
+def _label(field: Any) -> str:
+    from forms_pro.services.visitor_language import translated_label
+
+    return translated_label(field)
+
+
 def _visible_label(field: Any) -> str:
     """A consent label reads "I accept the {link}"; name it as the visitor sees it."""
-    label = field.label or field.fieldname
+    from forms_pro.services.visitor_language import translated_label
+
+    label = translated_label(field)
     if "{link}" not in (label or ""):
         return label
     from forms_pro.services.field_settings import settings_of
@@ -56,10 +64,10 @@ def _attachment_error(form: "Form", field: Any, value: Any) -> str | None:
         return None
     rules = upload_rules(field)
     if len(urls) > rules["max_files"]:
-        return _("{0}: upload at most {1} files.").format(field.label, rules["max_files"])
+        return _("{0}: upload at most {1} files.").format(_label(field), rules["max_files"])
     known = set(pending_files(getattr(form, "name", None), field.fieldname, urls))
     if any(url not in known for url in urls):
-        return _("{0}: a file is missing. Please upload it again.").format(field.label)
+        return _("{0}: a file is missing. Please upload it again.").format(_label(field))
     return None
 
 
@@ -170,34 +178,34 @@ def _format_error(field, value) -> str | None:
         from frappe.utils import validate_email_address
 
         if not validate_email_address(text):
-            return _("{0} must be a valid email address").format(field.label)
+            return _("{0} must be a valid email address").format(_label(field))
 
     if field.fieldtype == "Phone":
         from frappe.utils import validate_phone_number_with_country_code
 
         try:
-            validate_phone_number_with_country_code(text, field.label or field.fieldname)
+            validate_phone_number_with_country_code(text, _label(field))
         except Exception as e:
             msg = str(e).replace("<strong>", "").replace("</strong>", "").strip()
             return msg or _("Phone Number {0} set in field {1} is not valid.").format(
-                text, field.label or field.fieldname
+                text, _label(field)
             )
 
     limit = int(getattr(field, "max_length", 0) or 0)
     if limit and len(text) > limit:
-        return _("{0} must be {1} characters or fewer").format(field.label, limit)
+        return _("{0} must be {1} characters or fewer").format(_label(field), limit)
 
     if field.fieldtype == "Currency":
         try:
             num = float(text.replace(",", ""))
         except (TypeError, ValueError):
-            return _("{0} must be an amount").format(field.label)
+            return _("{0} must be an amount").format(_label(field))
 
         allow_neg = getattr(field, "allow_negative", 0) if not isinstance(field, dict) else field.get("allow_negative", 0)
         if isinstance(allow_neg, str):
             allow_neg = allow_neg in ("1", "true", "True")
         if not allow_neg and num < 0:
-            return _("{0} cannot be negative").format(field.label)
+            return _("{0} cannot be negative").format(_label(field))
 
     if field.fieldtype == "URL":
         # Permissive on the scheme -- people type "example.com" -- but the host
@@ -205,19 +213,19 @@ def _format_error(field, value) -> str | None:
         candidate = text if "://" in text else f"https://{text}"
         parsed = urlparse(candidate)
         if not parsed.netloc or "." not in parsed.netloc:
-            return _("{0} must be a valid URL").format(field.label)
+            return _("{0} must be a valid URL").format(_label(field))
 
     if field.fieldtype == "Number":
         try:
             num = float(text)
         except (TypeError, ValueError):
-            return _("{0} must be a number").format(field.label)
+            return _("{0} must be a number").format(_label(field))
 
         allow_neg = getattr(field, "allow_negative", 0) if not isinstance(field, dict) else field.get("allow_negative", 0)
         if isinstance(allow_neg, str):
             allow_neg = allow_neg in ("1", "true", "True")
         if not allow_neg and num < 0:
-            return _("{0} cannot be negative").format(field.label)
+            return _("{0} cannot be negative").format(_label(field))
 
     return None
 
@@ -287,7 +295,7 @@ def _length_error(form_field, target_meta, value) -> str | None:
     # can exceed the column while looking short enough.
     if limit and len(value.encode("utf-8")) > limit:
         return _("{0} is too long. Please keep it to {1} characters or fewer.").format(
-            form_field.label or form_field.fieldname, limit
+            _label(form_field), limit
         )
     return None
 
@@ -486,6 +494,11 @@ def submit_form_response(
     Returns:
         The name of the submission
     """
+    from forms_pro.services.visitor_language import apply_visitor_language
+
+    # FB-22: answer in the language the visitor read the form in.
+    apply_visitor_language(_sanitize_metadata(metadata).get("language"))
+
     try:
         status = SubmissionStatus(submission_status)
     except ValueError:

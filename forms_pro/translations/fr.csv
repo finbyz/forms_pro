@@ -1,0 +1,38 @@
+{0}: upload at most {1} files.,{0} : téléversez {1} fichiers au maximum.
+{0}: a file is missing. Please upload it again.,{0} : un fichier est manquant. Veuillez le téléverser à nouveau.
+{0} must be a valid email address,{0} doit être une adresse e-mail valide
+Phone Number {0} set in field {1} is not valid.,Le numéro de téléphone {0} du champ {1} n'est pas valide.
+{0} must be {1} characters or fewer,{0} ne doit pas dépasser {1} caractères
+{0} must be an amount,{0} doit être un montant
+{0} cannot be negative,{0} ne peut pas être négatif
+{0} must be a valid URL,{0} doit être une URL valide
+{0} must be a number,{0} doit être un nombre
+{0} is too long. Please keep it to {1} characters or fewer.,{0} est trop long. Veuillez utiliser {1} caractères au maximum.
+{0} is required,{0} est obligatoire
+"This form is un-published, so responses are no longer being collected.","Ce formulaire n'est plus publié, les réponses ne sont plus collectées."
+This form has been archived and is no longer accepting responses.,Ce formulaire a été archivé et n'accepte plus de réponses.
+This form does not accept partial submissions.,Ce formulaire n'accepte pas les réponses incomplètes.
+The server was busy and could not save your response. Please submit again.,Le serveur était occupé et n'a pas pu enregistrer votre réponse. Veuillez l'envoyer à nouveau.
+One of your answers is longer than this form can store. Please shorten it.,L'une de vos réponses est plus longue que ce que ce formulaire peut enregistrer. Veuillez la raccourcir.
+One of your selections is no longer available. Please re-pick it and submit again.,L'un de vos choix n'est plus disponible. Veuillez le choisir à nouveau et renvoyer.
+This upload is not attached to a form you can fill in. Reload the form and try again.,Ce téléversement n'est lié à aucun formulaire que vous pouvez remplir. Rechargez le formulaire et réessayez.
+Choose a file to upload.,Choisissez un fichier à téléverser.
+{0} cannot be uploaded here. Allowed file types: {1}.,{0} ne peut pas être téléversé ici. Types de fichier autorisés : {1}.
+File type not allowed,Type de fichier non autorisé
+{0} is a program and cannot be uploaded.,{0} est un programme et ne peut pas être téléversé.
+{0} is larger than {1} MB.,{0} dépasse {1} Mo.
+File too large,Fichier trop volumineux
+{0} is not a valid {1} file.,{0} n'est pas un fichier {1} valide.
+{0} contains too many files.,{0} contient trop de fichiers.
+{0} is too large once unpacked.,{0} est trop volumineux une fois décompressé.
+{0} is password protected. Upload it without a password.,{0} est protégé par un mot de passe. Téléversez-le sans mot de passe.
+"{0} contains {1}, which is not allowed.","{0} contient {1}, ce qui n'est pas autorisé."
+{0} is damaged and cannot be opened. Please check the file and upload it again.,{0} est endommagé et ne peut pas être ouvert. Vérifiez le fichier et téléversez-le à nouveau.
+{0} is damaged and cannot be opened. Please save the PDF again and upload it once more.,{0} est endommagé et ne peut pas être ouvert. Enregistrez à nouveau le PDF et téléversez-le une fois de plus.
+Damaged PDF,PDF endommagé
+Uploads are not available right now. Please try again later.,Les téléversements ne sont pas disponibles pour le moment. Veuillez réessayer plus tard.
+{0} could not be checked for viruses. Please try again later.,{0} n'a pas pu être analysé pour les virus. Veuillez réessayer plus tard.
+{0} was refused by the virus scan.,{0} a été refusé par l'analyse antivirus.
+You have uploaded too much in the last hour. Please try again later.,Vous avez téléversé trop de fichiers durant la dernière heure. Veuillez réessayer plus tard.
+Uploads are not possible right now. Please try again later.,Les téléversements ne sont pas possibles pour le moment. Veuillez réessayer plus tard.
+Too many uploads. Please wait a minute and try again.,Trop de téléversements. Veuillez patienter une minute et réessayer.

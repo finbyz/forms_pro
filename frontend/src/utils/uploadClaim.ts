@@ -36,5 +36,8 @@ function withClaim(path: string, fieldname?: string | null): string | undefined 
     fp_upload_token: form.upload_token,
     fp_field: fieldname,
   });
+  // FB-22: the server explains a rejected file in the language the page shows.
+  const lang = useSubmissionForm().language;
+  if (lang) claim.set("fp_lang", String(lang));
   return `${path}?${claim.toString()}`;
 }

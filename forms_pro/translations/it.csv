@@ -1,0 +1,38 @@
+{0}: upload at most {1} files.,{0}: carichi al massimo {1} file.
+{0}: a file is missing. Please upload it again.,{0}: manca un file. Lo carichi di nuovo.
+{0} must be a valid email address,{0} deve essere un indirizzo e-mail valido
+Phone Number {0} set in field {1} is not valid.,Il numero di telefono {0} nel campo {1} non è valido.
+{0} must be {1} characters or fewer,{0} può contenere al massimo {1} caratteri
+{0} must be an amount,{0} deve essere un importo
+{0} cannot be negative,{0} non può essere negativo
+{0} must be a valid URL,{0} deve essere un URL valido
+{0} must be a number,{0} deve essere un numero
+{0} is too long. Please keep it to {1} characters or fewer.,{0} è troppo lungo. Usi al massimo {1} caratteri.
+{0} is required,{0} è obbligatorio
+"This form is un-published, so responses are no longer being collected.","Questo modulo non è più pubblicato, le risposte non vengono più raccolte."
+This form has been archived and is no longer accepting responses.,Questo modulo è stato archiviato e non accetta più risposte.
+This form does not accept partial submissions.,Questo modulo non accetta risposte incomplete.
+The server was busy and could not save your response. Please submit again.,Il server era occupato e non ha potuto salvare la risposta. La invii di nuovo.
+One of your answers is longer than this form can store. Please shorten it.,Una delle risposte è più lunga di quanto il modulo possa salvare. La accorci.
+One of your selections is no longer available. Please re-pick it and submit again.,Una delle scelte non è più disponibile. La selezioni di nuovo e invii.
+This upload is not attached to a form you can fill in. Reload the form and try again.,Questo caricamento non appartiene a un modulo che può compilare. Ricarichi il modulo e riprovi.
+Choose a file to upload.,Scelga un file da caricare.
+{0} cannot be uploaded here. Allowed file types: {1}.,{0} non può essere caricato qui. Tipi di file consentiti: {1}.
+File type not allowed,Tipo di file non consentito
+{0} is a program and cannot be uploaded.,{0} è un programma e non può essere caricato.
+{0} is larger than {1} MB.,{0} supera {1} MB.
+File too large,File troppo grande
+{0} is not a valid {1} file.,{0} non è un file {1} valido.
+{0} contains too many files.,{0} contiene troppi file.
+{0} is too large once unpacked.,{0} è troppo grande una volta decompressa.
+{0} is password protected. Upload it without a password.,{0} è protetto da password. Lo carichi senza password.
+"{0} contains {1}, which is not allowed.","{0} contiene {1}, che non è consentito."
+{0} is damaged and cannot be opened. Please check the file and upload it again.,{0} è danneggiato e non può essere aperto. Controlli il file e lo carichi di nuovo.
+{0} is damaged and cannot be opened. Please save the PDF again and upload it once more.,{0} è danneggiato e non può essere aperto. Salvi di nuovo il PDF e lo carichi ancora.
+Damaged PDF,PDF danneggiato
+Uploads are not available right now. Please try again later.,I caricamenti non sono disponibili al momento. Riprovi più tardi.
+{0} could not be checked for viruses. Please try again later.,{0} non ha potuto essere controllato per i virus. Riprovi più tardi.
+{0} was refused by the virus scan.,{0} è stato rifiutato dalla scansione antivirus.
+You have uploaded too much in the last hour. Please try again later.,Ha caricato troppo nell'ultima ora. Riprovi più tardi.
+Uploads are not possible right now. Please try again later.,I caricamenti non sono possibili al momento. Riprovi più tardi.
+Too many uploads. Please wait a minute and try again.,Troppi caricamenti. Attenda un minuto e riprovi.

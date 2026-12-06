@@ -18,6 +18,10 @@ def upload_form_file():
     back its name, size and URL (the URL is only readable by desk users).
     """
     from forms_pro.services.publishing.published_fields import published_fields
+    from forms_pro.services.visitor_language import apply_visitor_language
+
+    # FB-22: a rejected file is explained in the language the visitor reads the form in.
+    apply_visitor_language(frappe.form_dict.get("fp_lang"))
     from forms_pro.services.security.upload_claims import assert_upload_claim
 
     form = assert_upload_claim()
