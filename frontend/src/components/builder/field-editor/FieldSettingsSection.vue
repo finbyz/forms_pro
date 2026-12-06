@@ -20,6 +20,7 @@ import {
     serializeFieldSettings,
     type FieldSettings,
 } from "@/utils/fieldSettings";
+import { topicNames } from "@/utils/subscriptionTopics";
 import { LANGUAGE_NAMES, normaliseLang } from "@/utils/formI18n";
 
 const props = defineProps<{ tab: string }>();
@@ -189,7 +190,7 @@ watch(
                 limit_page_length: 100,
             },
             auto: true,
-            onSuccess: (data: string[]) => (topics.value = data || []),
+            onSuccess: (data: unknown) => (topics.value = topicNames(data)),
             onError: () => (topics.value = []),
         });
     },
