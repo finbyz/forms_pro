@@ -12,7 +12,11 @@ def execute():
     Website Route Redirect records so existing links do not break.
     """
     forms = frappe.get_all("Form", fields=["name", "title", "route"], order_by="creation asc")
-    has_redirect_doctype = frappe.db.exists("DocType", "Website Route Redirect")
+    # Website Route Redirect is a child table of Website Settings (route_redirects), not a standalone DocType,
+    # so a redirect is added as a row of Website Settings. Inserting it alone fails on the missing parent.
+    settings = frappe.get_doc("Website Settings") if frappe.db.exists("DocType", "Website Settings") else None
+    known_sources = {row.source for row in settings.route_redirects} if settings else set()
+    redirects_added = False
 
     for row in forms:
         old_route = (row.get("route") or "").strip()
@@ -26,13 +30,15 @@ def execute():
 
         frappe.db.set_value("Form", doc.name, "route", new_route, update_modified=False)
 
-        if has_redirect_doctype:
+        if settings:
             source = f"/forms/p/{old_route}"
-            target = f"/forms/p/{new_route}"
-            if not frappe.db.exists("Website Route Redirect", {"source": source}):
-                frappe.get_doc({
-                    "doctype": "Website Route Redirect",
-                    "source": source,
-                    "target": target,
-                    "redirect_http_status": 301,
-                }).insert(ignore_permissions=True)
+            if source not in known_sources:
+                settings.append(
+                    "route_redirects",
+                    {"source": source, "target": f"/forms/p/{new_route}", "redirect_http_status": 301},
+                )
+                known_sources.add(source)
+                redirects_added = True
+
+    if redirects_added:
+        settings.save(ignore_permissions=True)
