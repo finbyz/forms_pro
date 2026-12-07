@@ -1,20 +1,30 @@
 """
-What happens to a file a visitor uploads through a form.
+What happens to a file the form AUTHOR uploads into a form's own content --
+the description, a step's text, the success message -- as opposed to a
+visitor's answer.
 
 Frappe refuses a private file to a guest outright: `download_private_file`
 raises Forbidden for the Guest user before any permission check runs, and a
 `has_permission` hook cannot help, because hooks may only deny access, never
-grant it. So a visitor who attached a document or dropped a video into a rich
-text answer could not see back the thing they had just uploaded -- the preview,
-the video player and the link all answered 403.
+grant it. An author's own content is shown to every visitor who opens the
+form, so it is made public the same way Frappe's own `upload_file` always did
+it, just with an unguessable name (below).
 
-The only way a visitor can read their own upload is for the file to be public.
+FB-30: a visitor's own answer -- an Attach field, a table's Attach column, a
+rich-text field -- no longer reaches this at all: it is refused here outright
+(`services.security.upload_claims.assert_guest_upload_allowed`, called below
+for any Guest upload) and has to go through Forms Pro's own endpoint instead
+(`api.v1.public.uploads.upload_form_file`), which stores it **private**. A
+rich-text answer still needs the visitor to see back what they just
+uploaded -- that goes through `view_form_file`, a capability URL tied to the
+one file, rather than making the file public.
+
 A public file is served from `/files/<name>` with no permission check at all,
 so its name is the only thing between the file and anyone who guesses it -- and
 Frappe adds a random suffix only when the name is already taken, which left
 "research person and company.mp4" sitting at an entirely predictable URL. Every
-file uploaded through a form therefore gets a random prefix: readable to the
-person holding the link, not worth guessing for anyone else.
+file this makes public therefore gets a random prefix too: readable to anyone
+holding the link, not worth guessing for anyone else.
 
 This is done by overriding the File class rather than with a doc event, because
 `File.before_insert` writes the content to disk and fixes `file_url` -- and a

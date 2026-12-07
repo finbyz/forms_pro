@@ -1,6 +1,7 @@
-"""Files a visitor attaches to an Attach field (FB-17, FB-30).
+"""Files a visitor attaches to an Attach field, a table column or a rich-text
+field (FB-17, FB-30).
 
-Attach answers no longer go through Frappe's `upload_file`:
+None of these go through Frappe's own `upload_file`:
 
 * Frappe only lets a guest upload JPG, PNG, GIF, PDF, TXT, CSV and Office
   files, so HEIC, DWG, DXF and ZIP (the client's list) were impossible, while
@@ -12,8 +13,11 @@ size, number of files), ZIP archives are opened and refused when they carry
 executables, a damaged PDF gets a plain message, and the file is stored
 **private**, attached to the form until the answer is submitted. On submit the
 files move to the submission and the record it created (see
-``attach_submitted_files``). Files nobody submitted are removed after three
-days (``delete_abandoned_uploads``).
+``attach_submitted_files``). A rich-text answer only moves to the submission,
+since it embeds the file itself rather than mapping to one of the record's own
+fields; reading it back goes through ``api.v1.public.uploads.view_form_file``,
+because a private file is never served to a guest at all. Files nobody
+submitted are removed after three days (``delete_abandoned_uploads``).
 """
 
 from __future__ import annotations
@@ -29,7 +33,7 @@ from frappe import _
 from frappe.query_builder.functions import Sum
 from frappe.utils import add_to_date, now_datetime
 
-from forms_pro.services.field_settings import file_urls, upload_rules
+from forms_pro.services.field_settings import attach_answers, file_urls, rich_text_file_names, upload_rules
 
 #: Where a pending upload is attached until its answer is submitted.
 PENDING_DOCTYPE = "Form"
@@ -129,13 +133,33 @@ def _check_pdf(file_name: str, content: bytes) -> None:
 
 
 def _virus_scan(file_name: str, content: bytes) -> None:
-    """Scan with ClamAV when the server has it (``clamdscan``); see Forms Pro Settings."""
+    """Scan with ClamAV when the server has it (``clamdscan``); see Forms Pro Settings.
+
+    Server configuration this depends on:
+
+    * Install ``clamav-daemon`` (``clamdscan``) or at least ``clamav`` (``clamscan``)
+      on the bench host, so one of the two is on the ``PATH`` of the user `bench`
+      runs as. ``clamdscan`` talks to the running ``clamd`` daemon and is far
+      faster; ``clamscan`` works standalone but loads the virus database on
+      every call, which is slow enough to time out on a large file.
+    * Keep ``clamd``/``freshclam`` running and the database current (a stale
+      database still "passes" a scan).
+    * Turn on "Require Virus Scan" in Forms Pro Settings once a scanner is
+      confirmed working, so an upload is refused rather than silently let
+      through if the scanner later goes missing or starts erroring.
+
+    Without a scanner present, an upload is accepted unscanned when "Require
+    Virus Scan" is off -- but that is logged (throttled to avoid flooding the
+    Error Log), so it stays visible rather than being mistaken for a clean
+    scan; see ``_warn_scan_unavailable``.
+    """
     settings = frappe.get_cached_doc("Forms Pro Settings")
     scanner = shutil.which("clamdscan") or shutil.which("clamscan")
     if not scanner:
         if settings.get("require_virus_scan"):
             frappe.log_error("Forms Pro: virus scan required but clamdscan/clamscan is not installed", "Forms Pro uploads")
             frappe.throw(_("Uploads are not available right now. Please try again later."))
+        _warn_scan_unavailable()
         return
     try:
         result = subprocess.run(
@@ -150,6 +174,20 @@ def _virus_scan(file_name: str, content: bytes) -> None:
     if result.returncode not in (0, 1):
         frappe.log_error(result.stderr.decode(errors="replace")[:1000], "Forms Pro virus scan error")
         frappe.throw(_("{0} could not be checked for viruses. Please try again later.").format(file_name))
+
+
+def _warn_scan_unavailable() -> None:
+    """One Error Log entry an hour, not one per upload, while no scanner is installed (FB-30)."""
+    cache_key = "forms_pro:virus_scan_unavailable_warned"
+    if frappe.cache.get_value(cache_key):
+        return
+    frappe.cache.set_value(cache_key, 1, expires_in_sec=3600)
+    frappe.log_error(
+        "Forms Pro: clamdscan/clamscan is not installed, so uploads are being accepted without a virus "
+        "scan. Install ClamAV, or turn on 'Require Virus Scan' in Forms Pro Settings to refuse uploads "
+        "instead of accepting them unscanned.",
+        "Forms Pro uploads: virus scan unavailable",
+    )
 
 
 def save_upload(form, fieldname: str, field, file_name: str, content: bytes):
@@ -235,9 +273,22 @@ def pending_files(form_name: str, fieldname: str, urls: list[str]) -> list[str]:
 def attach_submitted_files(form_name: str, fields, form_data: dict, submission: str, target_doc=None) -> None:
     """Move a submission's uploads from the form to the submission and its record (FB-17)."""
     for field in fields:
-        if field.fieldtype != "Attach":
+        if field.fieldtype != "Text Editor":
             continue
-        urls = file_urls(form_data.get(field.fieldname))
+        names = rich_text_file_names(form_data.get(field.fieldname))
+        if not names:
+            continue
+        # The embedded link proves access (view_form_file checks its own
+        # token); only reparent files this form's draft actually holds.
+        frappe.db.set_value(
+            "File",
+            {"name": ["in", names], "attached_to_doctype": PENDING_DOCTYPE, "attached_to_name": form_name},
+            {"attached_to_doctype": "FP Form Submission", "attached_to_name": submission},
+            update_modified=False,
+        )
+
+    for _field, value in attach_answers(fields, form_data):
+        urls = file_urls(value)
         if not urls:
             continue
         rows = frappe.get_all(

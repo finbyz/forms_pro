@@ -68,7 +68,9 @@ def _label_for(url: str) -> str:
     parsed = urllib.parse.urlparse(url)
     if parsed.scheme in ("http", "https") and parsed.netloc:
         return url
-    name = os.path.basename(parsed.path)
+    # FB-30: a private upload is linked through view_form_file, not /files/...,
+    # so its name is a query parameter rather than the last path segment.
+    name = urllib.parse.parse_qs(parsed.query).get("fp_file", [None])[0] or os.path.basename(parsed.path)
     return urllib.parse.unquote(name) or url
 
 

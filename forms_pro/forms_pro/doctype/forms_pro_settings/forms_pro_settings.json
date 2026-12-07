@@ -95,7 +95,7 @@
             "fieldname": "require_virus_scan",
             "fieldtype": "Check",
             "label": "Require Virus Scan",
-            "description": "Refuse uploads when ClamAV (clamdscan or clamscan) is not installed on the server. When it is installed, every upload is scanned."
+            "description": "Refuse uploads when neither clamdscan nor clamscan is on the server's PATH for the bench user. When a scanner is installed, every upload is scanned regardless of this setting — it only decides what happens when one is missing. Requires clamav-daemon (or clamav) installed and clamd/freshclam running and up to date."
         },
         {
             "fieldname": "watermark_section",

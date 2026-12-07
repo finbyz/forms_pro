@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { sameHtml } from "@/utils/html_equivalence";
-import { uploadEndpointFor } from "@/utils/uploadClaim";
+import { attachEndpointFor } from "@/utils/uploadClaim";
 import { TextEditor as FrappeTextEditor } from "frappe-ui";
 
 const props = withDefaults(
@@ -41,11 +41,12 @@ const props = withDefaults(
         // file is filed under. Without this the upload arrived carrying no
         // doctype at all and was refused -- "Guests are not allowed to upload
         // files for None Doctype" -- so no visitor could add one.
+        //
+        // On a public form this is overridden below: the upload goes through
+        // Forms Pro's own endpoint instead, which stores the file private and
+        // hands back a URL that still resolves for the visitor (FB-30).
         uploadArgs: () => ({
             doctype: "FP Form Submission",
-            // Public for the same reason as the Attach field: a private file is
-            // never served to a guest, so the image or video would not play
-            // back for the person who just added it.
             private: false,
             folder: "Home/Attachments",
         }),
@@ -120,10 +121,15 @@ const resolvedEditorClass = computed(() => {
 });
 
 // On the public form an image or video dropped into the answer carries the
-// form's upload claim, which the server requires of an anonymous upload.
+// form's upload claim, which the server requires of an anonymous upload, and
+// goes through Forms Pro's own endpoint: checked, stored private, and handed
+// back a URL the visitor can still load (FB-30). Everywhere else -- the
+// builder, the form description, the success message -- there is no claim to
+// carry, and the upload is the author's own, so it falls back to Frappe's
+// `upload_file` with the args above.
 const resolvedUploadArgs = computed(() => {
-    const endpoint = uploadEndpointFor(props.field?.fieldname);
-    return endpoint ? { ...props.uploadArgs, upload_endpoint: endpoint } : props.uploadArgs;
+    const endpoint = attachEndpointFor(props.field?.fieldname);
+    return endpoint ? { ...props.uploadArgs, private: true, upload_endpoint: endpoint } : props.uploadArgs;
 });
 
 function onChange(val: string) {

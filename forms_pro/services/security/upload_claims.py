@@ -72,17 +72,21 @@ def _file_fieldnames(form) -> set[str]:
 
 
 def assert_guest_upload_allowed() -> None:
-    """Refuse an anonymous upload that does not carry a valid claim for a form."""
-    form = assert_upload_claim()
-    # FB-30: an Attach field's files go through Forms Pro's own endpoint, which
-    # checks type and size and stores them private. Frappe's upload_file would
-    # store them public, so it only serves rich-text and table uploads now.
-    fieldname = (frappe.form_dict.get("fp_field") or "").strip()
-    if any(f.fieldname == fieldname and f.fieldtype == "Attach" for f in form.fields):
-        frappe.throw(
-            _("This upload is not attached to a form you can fill in. Reload the form and try again."),
-            frappe.PermissionError,
-        )
+    """Refuse every anonymous upload made through Frappe's own `upload_file`.
+
+    FB-30: an Attach field, a table's Attach column and a rich-text field all
+    go through Forms Pro's own endpoint now (``api.v1.public.uploads.upload_form_file``),
+    which checks type and size and stores the file private. Frappe's own
+    `upload_file` would store it public and unchecked, so no field type may
+    use it as a Guest any more -- this still validates the claim first, so the
+    refusal is explained the same way (and the same rate limit applies) as any
+    other refused upload.
+    """
+    assert_upload_claim()
+    frappe.throw(
+        _("This upload is not attached to a form you can fill in. Reload the form and try again."),
+        frappe.PermissionError,
+    )
 
 
 def assert_upload_claim():

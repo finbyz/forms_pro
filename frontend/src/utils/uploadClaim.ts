@@ -13,14 +13,11 @@
  */
 import { useSubmissionForm } from "@/stores/submissionForm";
 
-export function uploadEndpointFor(fieldname?: string | null): string | undefined {
-  return withClaim("/api/method/upload_file", fieldname);
-}
-
 /**
- * Attach fields upload through Forms Pro's own endpoint (FB-17, FB-30): it
- * checks the field's allowed types, size and number of files, refuses
- * executables (also inside ZIP files) and stores the file private.
+ * An Attach field, a table's Attach column and a rich-text field all upload
+ * through Forms Pro's own endpoint (FB-17, FB-30): it checks the field's
+ * allowed types, size and number of files, refuses executables (also inside
+ * ZIP files) and stores the file private.
  */
 export function attachEndpointFor(fieldname?: string | null): string | undefined {
   return withClaim("/api/method/forms_pro.api.v1.public.uploads.upload_form_file", fieldname);
