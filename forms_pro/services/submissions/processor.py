@@ -135,7 +135,17 @@ class SubmissionProcessor:
                             df = adapter.target_meta.get_field(key)
                             if df and df.fieldtype == "Table MultiSelect" and self.update_rules.get(key) == UPDATE_OVERWRITE:
                                 existing.set(key, [])
-                    target_doc = adapter.prepare_document(values, existing=existing)
+                    submission_date = (
+                        frappe.utils.getdate(submission.creation)
+                        if getattr(submission, "creation", None)
+                        else None
+                    )
+                    target_doc = adapter.prepare_document(
+                        values,
+                        existing=existing,
+                        form_name=self.form_doc.name,
+                        submission_date=submission_date,
+                    )
                     adapter.after_mapping(target_doc, values)
                     self._stamp_tracking_fields(target_doc, submission.name, keep_existing=existing is not None)
                     self._stamp_source(target_doc, is_new=existing is None)

@@ -90,7 +90,14 @@ class TargetAdapter:
                 errors.append(f"Mandatory target field '{label}' ({mf}) is not mapped.")
         return errors
 
-    def prepare_document(self, mapped_data: dict[str, Any], existing: Document | None = None) -> Document:
+    def prepare_document(
+        self,
+        mapped_data: dict[str, Any],
+        existing: Document | None = None,
+        *,
+        form_name: str | None = None,
+        submission_date: Any = None,
+    ) -> Document:
         doc = existing if existing is not None else frappe.new_doc(self.target_doctype)
         for fieldname, value in mapped_data.items():
             if existing is not None and value in (None, "", []):
@@ -100,7 +107,9 @@ class TargetAdapter:
                 if df.fieldtype == "Table" and isinstance(value, list):
                     self._set_child_rows(doc, fieldname, value, df.options)
                 elif df.fieldtype == "Table MultiSelect" and isinstance(value, list):
-                    self._append_multiselect(doc, df, value)
+                    self._append_multiselect(
+                        doc, df, value, form_name=form_name, submission_date=submission_date
+                    )
                 elif df.fieldtype == "JSON":
                     doc.set(fieldname, _as_json_column(value))
                 elif df.fieldtype in ("Text Editor", "HTML Editor"):
@@ -179,18 +188,36 @@ class TargetAdapter:
             )
         }
 
-    def _append_multiselect(self, parent: Document, definition, rows: list[dict[str, Any]]) -> None:
+    def _append_multiselect(
+        self,
+        parent: Document,
+        definition,
+        rows: list[dict[str, Any]],
+        *,
+        form_name: str | None = None,
+        submission_date: Any = None,
+    ) -> None:
         from forms_pro.services.mapping.rules import multiselect_link
 
         link = multiselect_link(definition)
         if not link:
             return
         fieldname = definition.fieldname
+        child_meta = frappe.get_meta(definition.options) if getattr(definition, "options", None) else None
+        has_date = bool(child_meta and child_meta.has_field("date"))
+        has_form = bool(child_meta and child_meta.has_field("fp_linked_form"))
+        resolved_date = submission_date if submission_date is not None else (frappe.utils.today() if has_date else None)
+
         existing = {row.get(link.fieldname) for row in parent.get(fieldname) or []}
         for row in rows:
             value = row.get(link.fieldname)
             if value and value not in existing:
-                parent.append(fieldname, {link.fieldname: value})
+                row_data: dict[str, Any] = {link.fieldname: value}
+                if has_date:
+                    row_data["date"] = resolved_date
+                if has_form and form_name:
+                    row_data["fp_linked_form"] = form_name
+                parent.append(fieldname, row_data)
                 existing.add(value)
 
     def _set_child_rows(self, parent: Document, fieldname: str, rows: list[dict[str, Any]], child_doctype: str) -> None:
