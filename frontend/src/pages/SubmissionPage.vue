@@ -8,7 +8,6 @@ import StepIndicator from "@/components/submission/StepIndicator.vue";
 import { LoadingIndicator } from "frappe-ui";
 import PageHeader from "@/components/submission/PageHeader.vue";
 import SuccessSection from "@/components/submission/SuccessSection.vue";
-import BuiltByBadge from "@/components/submission/BuiltByBadge.vue";
 import { applyTheme } from "@/utils/formTheme";
 import { loadFormStylesheet } from "@/utils/formStylesheet";
 import { loadAnalytics, pushDataLayer } from "@/utils/analytics";
@@ -20,7 +19,6 @@ submissionFormStore.initialize(route.params.route as string);
 
 import { computed, onMounted, onUnmounted, ref, watch } from "vue";
 
-const watermark = computed(() => submissionFormStore.formResource?.data?.watermark);
 const stylesheetFailed = ref(false);
 watch(
     () => submissionFormStore.formResource?.data?.stylesheet_url,
@@ -199,7 +197,5 @@ const languages = computed<Lang[]>(() => formLanguages(submissionFormStore.formR
                 <SuccessSection v-if="submissionFormStore.inSuccessState" />
             </div>
         </div>
-
-        <BuiltByBadge v-if="watermark?.enabled" :label="watermark.label" :href="watermark.url" />
     </div>
 </template>

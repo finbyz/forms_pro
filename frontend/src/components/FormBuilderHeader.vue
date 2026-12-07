@@ -47,9 +47,7 @@ function leaveToDeskList(): boolean {
 
 function goBack() {
     if (leaveToDeskList()) return;
-    const id = editFormStore.originalFormData?.name;
-    if (id) router.replace({ name: "Manage Form", params: { id } });
-    else router.replace({ name: "Dashboard" });
+    router.replace({ name: "Dashboard" });
 }
 
 function goToFormsHome(name: "Dashboard" | "Home") {
@@ -224,6 +222,27 @@ async function restoreForm() {
     }
 }
 
+async function onDeleteForm() {
+    const name = editFormStore.originalFormData?.name;
+    if (!name) return;
+    const title = editFormStore.formData?.title || name;
+    if (!window.confirm(`Delete "${title}" permanently? This cannot be undone.`)) return;
+    try {
+        await createResource({
+            url: "forms_pro.api.v1.builder.data.delete_form",
+            method: "POST",
+            makeParams() {
+                return { form_name: name };
+            },
+        }).submit();
+        toast.success("Form deleted.");
+        goBack();
+    } catch (err: any) {
+        const msg = err?.messages?.[0] || err?.message || "Delete failed.";
+        toast.error(msg);
+    }
+}
+
 /**
  * FB-22: the language being edited. The form's own language edits the form;
  * any other language edits that language's translations (field panel and
@@ -255,6 +274,7 @@ const moreDropdownOptions = computed(() => [
     isArchived.value
         ? { label: "Restore", icon: "rotate-ccw", onClick: restoreForm }
         : { label: "Archive", icon: "archive", theme: "red", onClick: archiveForm },
+    { label: "Delete form", icon: "trash-2", theme: "red", onClick: onDeleteForm },
 ]);
 </script>
 
