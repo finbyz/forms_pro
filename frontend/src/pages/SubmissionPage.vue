@@ -8,6 +8,7 @@ import StepIndicator from "@/components/submission/StepIndicator.vue";
 import { LoadingIndicator } from "frappe-ui";
 import PageHeader from "@/components/submission/PageHeader.vue";
 import SuccessSection from "@/components/submission/SuccessSection.vue";
+import BuiltByBadge from "@/components/submission/BuiltByBadge.vue";
 import { applyTheme } from "@/utils/formTheme";
 import { loadFormStylesheet } from "@/utils/formStylesheet";
 import { loadAnalytics, pushDataLayer } from "@/utils/analytics";
@@ -31,6 +32,7 @@ watch(
 
 // The published theme, applied only when the form actually carries one.
 const themeRoot = ref<HTMLElement | null>(null);
+const watermark = computed(() => submissionFormStore.formResource?.data?.watermark);
 watch(
     () => [themeRoot.value, submissionFormStore.formResource?.data?.theme_overrides_json] as const,
     ([el, raw]) => applyTheme(el as HTMLElement | null, raw),
@@ -196,6 +198,7 @@ const languages = computed<Lang[]>(() => formLanguages(submissionFormStore.formR
                 </div>
                 <SuccessSection v-if="submissionFormStore.inSuccessState" />
             </div>
+            <BuiltByBadge v-if="watermark?.enabled" :label="watermark.label" :href="watermark.url" />
         </div>
     </div>
 </template>

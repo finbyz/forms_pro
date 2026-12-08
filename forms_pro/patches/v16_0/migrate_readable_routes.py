@@ -25,7 +25,7 @@ def execute():
 
         doc = frappe.get_doc("Form", row["name"])
         new_route = doc.generate_initial_route()
-        if not new_route or new_route == old_route:
+        if not new_route or new_route == old_route or new_route.startswith("forms_pro_"):
             continue
 
         frappe.db.set_value("Form", doc.name, "route", new_route, update_modified=False)
@@ -35,7 +35,12 @@ def execute():
             if source not in known_sources:
                 settings.append(
                     "route_redirects",
-                    {"source": source, "target": f"/forms/p/{new_route}", "redirect_http_status": 301},
+                    {
+                        "source": source,
+                        "target": f"/forms/p/{new_route}",
+                        "redirect_http_status": 301,
+                        "forward_query_parameters": 1,
+                    },
                 )
                 known_sources.add(source)
                 redirects_added = True

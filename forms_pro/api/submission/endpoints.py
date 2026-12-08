@@ -6,6 +6,7 @@ from urllib.parse import urlparse
 
 import frappe
 from frappe import _
+from forms_pro.services.field_settings import attach_answers
 from forms_pro.services.publishing.published_fields import published_fields, resolve_version
 from forms_pro.services.submissions.processor import SubmissionProcessor
 from frappe.share import add_docshare
@@ -392,11 +393,12 @@ def _validate_form_response(form: "Form", form_data: dict, fields: list | None =
             errors.append(_("{0} is required").format(_visible_label(field)))
             continue
 
-        if field.fieldtype == "Attach":
-            problem = _attachment_error(form, field, value)
-            if problem:
-                errors.append(problem)
-                continue
+        # Attach fields, and the Attach cells of a table.
+        problems = [_attachment_error(form, f, v) for f, v in attach_answers([field], form_data)]
+        problem = next((p for p in problems if p), None)
+        if problem:
+            errors.append(problem)
+            continue
 
         problem = _format_error(field, value) or _length_error(field, target_meta, value)
         if problem:
@@ -497,6 +499,7 @@ def submit_form_response(
     from forms_pro.services.visitor_language import apply_visitor_language
 
     # FB-22: answer in the language the visitor read the form in.
+    prev_lang = getattr(frappe.local, "lang", None)
     apply_visitor_language(_sanitize_metadata(metadata).get("language"))
 
     try:
@@ -543,8 +546,10 @@ def submit_form_response(
             )
 
         check_rate_limit(form.route or form_id)
-        if status == SubmissionStatus.SUBMITTED:
-            verify_captcha(captcha_token, action="submit")
+        verify_captcha(captcha_token, action="submit", form_captcha=form.get("require_captcha"))
+
+        if len(json.dumps(form_data, default=str).encode("utf-8")) > 256 * 1024:
+            frappe.throw(_("Submission payload is too large."), frappe.ValidationError)
 
         form_data_dict = {item["fieldname"]: item["value"] for item in form_data}
 
@@ -560,6 +565,10 @@ def submit_form_response(
 
         if status == SubmissionStatus.SUBMITTED:
             _validate_form_response(form, form_data_dict, fields)
+
+        # Restore site/staff language before post-submit work (e.g. staff notification emails).
+        if prev_lang is not None:
+            frappe.local.lang = prev_lang
 
         processor = SubmissionProcessor(
             form_id=form_id,

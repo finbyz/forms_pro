@@ -29,11 +29,7 @@ class FormsProSettings(Document):
             frappe.throw("Enter a watermark label before enabling the watermark.")
         if self.require_captcha_for_public_forms:
             if not self.recaptcha_site_key or not self.recaptcha_secret_key:
-                frappe.msgprint(
-                    "CAPTCHA is enabled but site key or secret key is missing.",
-                    alert=True,
-                    indicator="orange",
-                )
+                frappe.throw("CAPTCHA is enabled but site key or secret key is missing.")
 
     def on_update(self):
         frappe.cache.delete_keys("forms_pro_settings:*")

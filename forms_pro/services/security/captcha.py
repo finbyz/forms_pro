@@ -65,10 +65,13 @@ def verify(token: str | None, action: str = "submit") -> float:
     if not secret:
         # Fail closed. This used to return True, which meant a form with CAPTCHA
         # switched on but no keys silently accepted everything.
-        frappe.log_error(
-            "CAPTCHA is required but no secret key is configured in Forms Pro Settings.",
-            "Forms Pro CAPTCHA",
-        )
+        cache_key = "forms_pro:captcha_missing_key_logged"
+        if not frappe.cache().get_value(cache_key):
+            frappe.cache().set_value(cache_key, 1, expires_in_sec=3600)
+            frappe.log_error(
+                "CAPTCHA is required but no secret key is configured in Forms Pro Settings.",
+                "Forms Pro CAPTCHA",
+            )
         raise CaptchaError("CAPTCHA is not configured correctly.")
 
     if not token:

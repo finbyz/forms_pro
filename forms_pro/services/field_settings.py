@@ -129,7 +129,16 @@ def upload_rules(field: Any) -> dict:
         max_files = DEFAULT_MAX_FILES
     size_mb = min(max(size_mb, 0.1), MAX_SIZE_MB_CEILING)
     max_files = min(max(max_files, 1), MAX_FILES_CEILING)
-    return {"file_types": types or default_types, "max_size": int(size_mb * 1024 * 1024), "max_files": max_files}
+    max_size = int(size_mb * 1024 * 1024)
+    try:
+        from frappe.utils.file_manager import get_max_file_size
+
+        server_max = int(get_max_file_size() or 0)
+        if server_max > 0:
+            max_size = min(max_size, server_max)
+    except Exception:
+        pass
+    return {"file_types": types or default_types, "max_size": max_size, "max_files": max_files}
 
 
 def table_attach_columns(field: Any) -> list:

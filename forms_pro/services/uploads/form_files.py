@@ -48,6 +48,7 @@ MAX_PENDING_BYTES = 5 * 1024 * 1024 * 1024
 BLOCKED_EXTENSIONS = {
     "exe", "msi", "bat", "cmd", "com", "scr", "pif", "cpl", "dll", "sys", "ps1", "psm1",
     "vbs", "vbe", "js", "jse", "wsf", "wsh", "hta", "jar", "sh", "app", "apk", "lnk", "reg",
+    "html", "htm", "svg", "xhtml", "xml",
 }
 #: A ZIP that unpacks to more than this is refused (zip bomb).
 MAX_ZIP_UNPACKED = 1024 * 1024 * 1024
@@ -59,6 +60,10 @@ _SIGNATURES = {
     "png": (b"\x89PNG",),
     "jpg": (b"\xff\xd8\xff",),
     "jpeg": (b"\xff\xd8\xff",),
+    "gif": (b"GIF87a", b"GIF89a"),
+    "webp": (b"RIFF",),
+    "webm": (b"\x1a\x45\xdf\xa3",),
+    "mp3": (b"ID3", b"\xff\xfb", b"\xff\xf3", b"\xff\xf2"),
     "zip": (b"PK\x03\x04", b"PK\x05\x06"),
 }
 
@@ -87,6 +92,8 @@ def check_file(file_name: str, content: bytes, rules: dict) -> None:
         )
     signatures = _SIGNATURES.get(ext)
     if signatures and not content.startswith(signatures):
+        frappe.throw(_("{0} is not a valid {1} file.").format(file_name, ext.upper()))
+    if ext in ("mp4", "mov") and content[4:8] != b"ftyp":
         frappe.throw(_("{0} is not a valid {1} file.").format(file_name, ext.upper()))
     if ext == "zip":
         _check_zip(file_name, content)
@@ -222,10 +229,6 @@ def check_upload_budget(size: int) -> None:
     """
     from forms_pro.services.security.rate_limit import spend
 
-    ip = getattr(frappe.local, "request_ip", None) or "unknown"
-    if not spend(f"upload_bytes:{ip}", size, UPLOAD_BYTES_PER_IP_PER_HOUR, window_seconds=3600):
-        frappe.throw(_("You have uploaded too much in the last hour. Please try again later."), frappe.PermissionError)
-
     file = frappe.qb.DocType("File")
     pending = (
         frappe.qb.from_(file)
@@ -241,6 +244,10 @@ def check_upload_budget(size: int) -> None:
     if int((pending[0][0] if pending else 0) or 0) + size > MAX_PENDING_BYTES:
         frappe.log_error(title="Forms Pro: pending upload space is full", message=f"Refused {size} bytes")
         frappe.throw(_("Uploads are not possible right now. Please try again later."), frappe.PermissionError)
+
+    ip = getattr(frappe.local, "request_ip", None) or "unknown"
+    if not spend(f"upload_bytes:{ip}", size, UPLOAD_BYTES_PER_IP_PER_HOUR, window_seconds=3600):
+        frappe.throw(_("You have uploaded too much in the last hour. Please try again later."), frappe.PermissionError)
 
 
 def pending_files(form_name: str, fieldname: str, urls: list[str]) -> list[str]:
@@ -358,7 +365,10 @@ def delete_abandoned_uploads() -> None:
         )
         draft_payloads[form] = "\n".join(p or "" for p in payloads)
     for row in candidates:
-        if row.file_url and row.file_url in draft_payloads.get(row.attached_to_name, ""):
+        payload_text = draft_payloads.get(row.attached_to_name, "")
+        if row.file_url and row.file_url in payload_text:
+            continue
+        if row.name and f"fp_file={row.name}" in payload_text:
             continue
         name = row.name
         try:

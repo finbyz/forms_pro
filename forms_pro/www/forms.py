@@ -29,5 +29,4 @@ def get_context(context):
             from forms_pro.services.form_settings import frame_ancestors_policy
 
             frappe.local.response_headers.set("Content-Security-Policy", frame_ancestors_policy())
-            frappe.local.response_headers.set("X-Frame-Options", "ALLOWALL")
 

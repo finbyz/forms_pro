@@ -112,7 +112,10 @@ class Form(Document):
         import re
         import unicodedata
 
-        title = unicodedata.normalize("NFKD", self.title or "").encode("ascii", "ignore").decode()
+        raw_title = (self.title or "").translate(
+            str.maketrans({"ß": "ss", "ẞ": "SS", "æ": "ae", "Æ": "AE", "ø": "o", "Ø": "O", "œ": "oe", "Œ": "OE"})
+        )
+        title = unicodedata.normalize("NFKD", raw_title).encode("ascii", "ignore").decode()
         slug = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")[:60].strip("-")
         if not slug:
             return "forms_pro_" + frappe.utils.random_string(8)
@@ -126,6 +129,16 @@ class Form(Document):
         if not self.title:
             self.title = "Untitled Form"
         self.route = self.generate_initial_route()
+
+    def insert(self, *args, **kwargs):
+        max_attempts = 5
+        for attempt in range(max_attempts):
+            try:
+                return super().insert(*args, **kwargs)
+            except frappe.UniqueValidationError:
+                if attempt >= max_attempts - 1:
+                    raise
+                self.route = self.generate_initial_route()
 
     # DocTypes generated for a form live in this module; everything else
     # (Contact, Lead, ...) belongs to the app and must never be rewritten here.

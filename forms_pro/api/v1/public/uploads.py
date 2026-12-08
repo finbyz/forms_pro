@@ -84,6 +84,9 @@ def upload_form_file():
     }
 
 
+_INLINE_MEDIA_EXTENSIONS = frozenset({"png", "jpg", "jpeg", "gif", "webp", "mp4", "webm", "mov", "mp3"})
+
+
 @frappe.whitelist(allow_guest=True, methods=["GET"])  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
 def view_form_file():
     """
@@ -96,10 +99,16 @@ def view_form_file():
     upload claim, which expires, or a session, which a visitor filling in a
     public form does not have.
     """
+    from forms_pro.services.security.rate_limit import check
+
+    ip = getattr(frappe.local, "request_ip", None) or "unknown"
+    if not check(f"view:{ip}", max_requests=120, window_seconds=60):
+        frappe.throw(_("Too many requests. Please try again later."), frappe.PermissionError)
+
     file_name = (frappe.form_dict.get("fp_file") or "").strip()
     token = (frappe.form_dict.get("fp_token") or "").strip()
     not_found = _("File not found.")
-    if not file_name or not hmac.compare_digest(token, _view_token(file_name)):
+    if not file_name or not hmac.compare_digest(token.encode("utf-8"), _view_token(file_name).encode("utf-8")):
         frappe.throw(not_found, frappe.PermissionError)
 
     if not frappe.db.exists("File", file_name):
@@ -108,9 +117,10 @@ def view_form_file():
     if not file_doc.is_private or file_doc.attached_to_doctype not in (PENDING_DOCTYPE, "FP Form Submission"):
         frappe.throw(not_found, frappe.PermissionError)
 
+    ext = (file_doc.file_name or "").rsplit(".", 1)[-1].lower() if "." in (file_doc.file_name or "") else ""
     frappe.local.response.filename = file_doc.file_name
     frappe.local.response.filecontent = file_doc.get_content()
     frappe.local.response.type = "download"
     # An <img>/<video> embed, and the fallback link media_links.py adds for the
     # desk, both want to display the file, not save it to disk.
-    frappe.local.response.display_content_as = "inline"
+    frappe.local.response.display_content_as = "inline" if ext in _INLINE_MEDIA_EXTENSIONS else "attachment"

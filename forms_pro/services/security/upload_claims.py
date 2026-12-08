@@ -59,9 +59,12 @@ def is_valid(form_id: str, token: str) -> bool:
 
 
 def _file_fieldnames(form) -> set[str]:
-    """Every fieldname on this form an upload may belong to."""
-    names = {f.fieldname for f in form.fields if f.fieldtype in _FILE_FIELD_TYPES}
-    for table in (f for f in form.fields if f.fieldtype == "Table" and f.options):
+    """Every fieldname on this form's published version an upload may belong to."""
+    from forms_pro.services.publishing.published_fields import published_fields
+
+    fields = published_fields(form)
+    names = {f.fieldname for f in fields if f.fieldtype in _FILE_FIELD_TYPES}
+    for table in (f for f in fields if f.fieldtype == "Table" and f.options):
         if frappe.db.exists("DocType", table.options):
             names.update(
                 df.fieldname

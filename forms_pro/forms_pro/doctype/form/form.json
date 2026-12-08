@@ -104,7 +104,8 @@
   {
    "fieldname": "route",
    "fieldtype": "Data",
-   "label": "Route"
+   "label": "Route",
+   "unique": 1
   },
   {
    "fieldname": "column_break_pqae",

@@ -158,8 +158,10 @@ def delete_form(form_name):
     for version in frappe.get_all("FP Form Version", filters={"form": form_name}, pluck="name"):
         frappe.delete_doc("FP Form Version", version, ignore_permissions=True, force=True)
     frappe.db.delete("FP Form View Stat", {"form": form_name})
+    generated_doctype = frappe.db.get_value("Form", form_name, "doctype_name")
     frappe.delete_doc("Form", form_name)
-    frappe.db.commit()
+    if generated_doctype and frappe.db.exists("DocType", generated_doctype):
+        frappe.delete_doc("DocType", generated_doctype, ignore_permissions=True, force=True)
     return {"deleted": form_name}
 
 

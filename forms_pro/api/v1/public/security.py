@@ -30,14 +30,11 @@ def verify_captcha(token: str | None, action: str = "submit", form_captcha: int 
 
 def check_rate_limit(route: str):
     """Cap submissions per IP per form so a public endpoint can't be hammered."""
-    ip = frappe.local.request_ip
-    cache_key = f"forms_pro_rate_limit:{route}:{ip}"
+    from forms_pro.services.security.rate_limit import check
 
-    count = frappe.cache().get_value(cache_key) or 0
-    if int(count) >= RATE_LIMIT_PER_MINUTE:
+    ip = getattr(frappe.local, "request_ip", None) or "unknown"
+    if not check(f"submit:{route}:{ip}", max_requests=RATE_LIMIT_PER_MINUTE, window_seconds=60):
         frappe.throw(
             _("Too many requests. Please try again later."),
             exc=frappe.PermissionError,
         )
-
-    frappe.cache().set_value(cache_key, int(count) + 1, expires_in_sec=60)
