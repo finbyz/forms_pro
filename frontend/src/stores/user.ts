@@ -4,6 +4,9 @@ import { createResource } from "frappe-ui";
 import { defineStore } from "pinia";
 import { computed, ref } from "vue";
 import { toast } from "vue-sonner";
+import { errorMessage } from "@/utils/errorMessage";
+
+const FORMS_PRO_ROLE = "Forms Pro User";
 
 export type UserTeam = {
   name: string;
@@ -16,6 +19,12 @@ export const useUser = defineStore("user", () => {
   const user = computed(() => userResource.data);
   const userTeams = computed<UserTeam[]>(() => userTeamsResource.data);
   const currentTeam = ref<UserTeam | null>(null);
+  // The dashboard used to gate "Create form" on desk access rather than this
+  // role, so a desk user without it saw the button and then a toast refusing
+  // the click.
+  const hasFormsProRole = computed<boolean>(() =>
+    Array.isArray((user.value as any)?.roles) && (user.value as any).roles.includes(FORMS_PRO_ROLE)
+  );
 
   const userResource = createResource({
     url: "forms_pro.api.user.get_current_user",
@@ -35,7 +44,7 @@ export const useUser = defineStore("user", () => {
     },
     onError(error: Error) {
       toast.error("Failed to fetch user teams", {
-        description: error.message,
+        description: errorMessage(error, "Failed to fetch user teams."),
       });
     },
   });
@@ -86,7 +95,7 @@ export const useUser = defineStore("user", () => {
       },
       onError(error: Error) {
         toast.error("Failed to switch team", {
-          description: error.message,
+          description: errorMessage(error, "Failed to switch team."),
         });
       },
     }).submit();
@@ -108,7 +117,7 @@ export const useUser = defineStore("user", () => {
       },
       onError(error: Error) {
         toast.error("Failed to create team", {
-          description: error.message,
+          description: errorMessage(error, "Failed to create team."),
         });
       },
     }).submit();
@@ -132,6 +141,7 @@ export const useUser = defineStore("user", () => {
     user,
     userTeams,
     currentTeam,
+    hasFormsProRole,
     initialize,
     fetchUser,
     fetchUserTeams,

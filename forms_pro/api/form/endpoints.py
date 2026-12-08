@@ -245,6 +245,30 @@ def _get_form_assigned_team_names(form_or_id: "Form | str") -> str | None:
     return ", ".join(teams) if teams else None
 
 
+def _form_permissions(form_id: str) -> dict:
+    """What the caller may actually do with this form, from the server's own
+    checks -- not the data state (published/archived) the screen used before.
+
+    The caller already passed a read check to reach `_form_payload`.
+    """
+    from forms_pro.utils.permissions import can_read_answers
+
+    can_write = bool(frappe.has_permission("Form", "write", doc=form_id))
+
+    return {
+        "read": True,
+        "write": can_write,
+        "share": bool(frappe.has_permission("Form", "share", doc=form_id)),
+        "delete": bool(frappe.has_permission("Form", "delete", doc=form_id)),
+        "publish": can_write,
+        # export_submissions is gated on Form "write" (see api/export/endpoints.py).
+        "export": can_write,
+        # Viewing answers (the submissions list) uses the wider can_read_answers
+        # rule: an explicit share, team membership, or edit rights on the form.
+        "view_answers": can_read_answers(form_id),
+    }
+
+
 def _form_payload(form_id: str) -> dict:
     from forms_pro.services.form_settings import public_watermark
 
@@ -254,6 +278,7 @@ def _form_payload(form_id: str) -> dict:
     )
     return {
         "name": form.name,
+        "permissions": _form_permissions(form_id),
         "stylesheet_url": form.get("stylesheet_url") or "",
         "match_field": form.get("match_field"),
         "watermark": public_watermark(),
@@ -612,6 +637,18 @@ def get_link_field_options(
             frappe.PermissionError,
         )
 
+    if is_guest:
+        # `for_link_search` was defined for exactly this endpoint but never
+        # called, so a guest could hit it without limit. Keyed by IP, not by
+        # form route (none is passed here), same budget as before.
+        from forms_pro.services.security.rate_limit import for_link_search
+
+        if not for_link_search(frappe.local.request_ip):
+            frappe.throw(
+                _("Too many requests. Please try again later."),
+                frappe.PermissionError,
+            )
+
     meta = frappe.get_meta(doctype)
     title_field = meta.title_field or "name"
     page_length = min(frappe.utils.cint(page_length) or 20, _MAX_LINK_OPTIONS)
@@ -678,6 +715,13 @@ def remove_form_access(form_id: str, user_email: str) -> None:
 
     Requires ``write`` permission on the Form (HTTP 403 otherwise, HTTP 404
     when the form does not exist).
+
+    NOTE (review finding 6, pending client decision): this disagrees with
+    ``add_form_access``, which requires ``share`` -- a write-but-not-share
+    user can revoke access they could never grant. Which right should control
+    sharing is the sharing-permission policy question the review leaves open;
+    left as-is rather than deciding it here. See
+    reviews/FORMS_PRO_PERMISSIONS_REVIEW_2026-12-08.md.
 
     Args:
         form_id: The ID of the form to remove access from.
@@ -804,6 +848,16 @@ def get_doctype_fields(doctype: str = "") -> list:
 
     doc = frappe.get_doc("DocType", doctype)
     fields = doc.fields
+
+    if frappe.session.user != "Guest" and not doc.istable and not frappe.has_permission(doctype, "read"):
+        # Permitted-field filtering only ran when has_permission was True; a
+        # logged-in user who simply could not read this DocType fell through
+        # to the unfiltered `doc.fields` below and got its full schema.
+        frappe.throw(
+            _("You are not permitted to read {0}.").format(_(doctype)),
+            frappe.PermissionError,
+        )
+
     if frappe.session.user != "Guest" and not doc.istable and frappe.has_permission(doctype, "read"):
         meta = frappe.get_meta(doctype)
         standard = {field.fieldname for field in doc.fields}

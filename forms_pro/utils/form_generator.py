@@ -18,7 +18,7 @@ def create_form_with_doctype(
     roles = frappe.get_roles(frappe.session.user)
     if FORMS_PRO_ROLE not in roles:
         frappe.throw(
-            _("You are not authorized to create a form"),
+            _("You need the Forms Pro User role to create forms. Ask your administrator."),
             frappe.PermissionError,
         )
 
@@ -27,6 +27,7 @@ def create_form_with_doctype(
     team_id = team_id or default_team_id()
     if not team_id:
         frappe.throw(_("No Forms Pro team is available for your user."))
+    _require_team_membership(team_id)
     folder = folder or None
     if folder and not frappe.db.exists("FP Form Folder", folder):
         frappe.throw(_("Folder {0} does not exist").format(folder))
@@ -59,6 +60,17 @@ def default_team_id() -> str | None:
     return current and current["name"]
 
 
+def _require_team_membership(team_id: str) -> None:
+    """A form can only be planted in a team the caller actually belongs to.
+
+    `team_id` used to be taken from the request with no check: anyone who knew
+    or guessed another team's id could create a form in it.
+    """
+    from forms_pro.utils.team_access import require_member
+
+    require_member(team_id)
+
+
 @frappe.whitelist(methods=["POST"])
 def create_form(
     team_id: str | None = None,
@@ -68,13 +80,14 @@ def create_form(
     roles = frappe.get_roles(frappe.session.user)
     if FORMS_PRO_ROLE not in roles:
         frappe.throw(
-            _("You are not authorized to create a form"),
+            _("You need the Forms Pro User role to create forms. Ask your administrator."),
             frappe.PermissionError,
         )
 
     team_id = team_id or default_team_id()
     if not team_id:
         frappe.throw(_("No Forms Pro team is available for your user."))
+    _require_team_membership(team_id)
     if not form_name:
         frappe.throw(_("Enter a form name."))
     folder = folder or None

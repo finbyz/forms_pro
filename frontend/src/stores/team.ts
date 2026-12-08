@@ -3,6 +3,7 @@ import { useUser } from "./user";
 import { computed, ref, watch } from "vue";
 import { createResource } from "frappe-ui";
 import { toast } from "vue-sonner";
+import { errorMessage } from "@/utils/errorMessage";
 
 export type TeamMember = {
   full_name: string;
@@ -63,7 +64,7 @@ export const useTeam = defineStore("team", () => {
         },
         onError(error: Error) {
           console.error(error);
-          toast.error(`Failed to add team member: ${error.message}`);
+          toast.error(errorMessage(error, "Failed to add team member."));
           reject(error);
         },
       }).submit();
@@ -108,7 +109,7 @@ export const useTeam = defineStore("team", () => {
         },
         onError(error: Error) {
           console.error(error);
-          toast.error(`Failed to add team: ${error.message}`);
+          toast.error(errorMessage(error, "Failed to add team."));
           reject(error);
         },
       }).submit();
@@ -131,7 +132,7 @@ export const useTeam = defineStore("team", () => {
       },
       onError(error: Error) {
         console.error(error);
-        toast.error(`Failed to update edit permission`);
+        toast.error(errorMessage(error, "Failed to update edit permission."));
       },
     }).submit();
   }
@@ -152,7 +153,7 @@ export const useTeam = defineStore("team", () => {
       },
       onError(error: Error) {
         console.error(error);
-        toast.error(`Failed to remove member from team`);
+        toast.error(errorMessage(error, "Failed to remove member from team."));
       },
     }).submit();
   }
@@ -174,7 +175,7 @@ export const useTeam = defineStore("team", () => {
       },
       onError(error: Error) {
         console.error(error);
-        toast.error("Failed to update team " + error.message);
+        toast.error(errorMessage(error, "Failed to update team."));
       },
     }).submit();
   }

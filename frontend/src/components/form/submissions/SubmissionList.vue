@@ -13,6 +13,7 @@ import { computed, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { toast } from "vue-sonner";
 import { parseMappingWarnings } from "@/utils/mappingWarnings";
+import { errorMessage } from "@/utils/errorMessage";
 
 const route = useRoute();
 const router = useRouter();
@@ -143,9 +144,7 @@ async function refreshSubmissions() {
         await submissionQuery.fetchPage();
         toast.success("Submissions reloaded");
     } catch (error: any) {
-        toast.error("Failed to reload submissions", {
-            description: error?.message,
-        });
+        toast.error(errorMessage(error, "Failed to reload submissions."));
     } finally {
         isRefreshing.value = false;
     }
@@ -229,6 +228,7 @@ const dropdownItems = computed(() => [
             @clear="submissionQuery.clearFilters"
         />
         <Dropdown
+            v-if="manageFormStore.formData?.permissions?.export"
             :button="{
                 label: 'Export',
                 iconLeft: 'download',

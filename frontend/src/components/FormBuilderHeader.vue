@@ -274,7 +274,12 @@ const moreDropdownOptions = computed(() => [
     isArchived.value
         ? { label: "Restore", icon: "rotate-ccw", onClick: restoreForm }
         : { label: "Archive", icon: "archive", theme: "red", onClick: archiveForm },
-    { label: "Delete form", icon: "trash-2", theme: "red", onClick: onDeleteForm },
+    // delete_form needs the "delete" ptype specifically, stricter than the
+    // "write" this builder is already gated on - a write-only user would
+    // otherwise see a Delete option that the server then refuses.
+    ...(editFormStore.formData?.permissions?.delete
+        ? [{ label: "Delete form", icon: "trash-2", theme: "red", onClick: onDeleteForm }]
+        : []),
 ]);
 </script>
 

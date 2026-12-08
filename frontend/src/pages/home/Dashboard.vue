@@ -76,7 +76,7 @@
             <h2 class="text-3xl font-bold">Dashboard</h2>
             <p class="text-base">Manage and create forms</p>
         </div>
-        <template v-if="user.user?.has_desk_access">
+        <template v-if="user.hasFormsProRole && user.user?.has_desk_access">
             <Dropdown
                 class="w-fit"
                 :button="{
@@ -96,10 +96,15 @@
                 ]"
             />
         </template>
-        <template v-else>
+        <template v-else-if="user.hasFormsProRole">
             <Button class="w-fit" variant="solid" iconLeft="plus" @click="handleCreateDraftForm">
                 Create New
             </Button>
+        </template>
+        <template v-else>
+            <p class="text-sm text-ink-gray-5">
+                You need the Forms Pro User role to create forms. Ask your administrator.
+            </p>
         </template>
         <div class="flex flex-col gap-2">
             <h3 class="font-medium">Recent</h3>
@@ -124,6 +129,7 @@ import { useRouter } from "vue-router";
 import { ref, watch, computed } from "vue";
 import { toast } from "vue-sonner";
 import { useUser } from "@/stores/user";
+import { errorMessage } from "@/utils/errorMessage";
 import {
     Dropdown,
     Dialog,
@@ -202,7 +208,7 @@ const handleCreateDraftFormWithDoctype = async () => {
             },
         });
     } catch (e: any) {
-        toast.error(e?.message ?? "Error occurred while creating form.");
+        toast.error(errorMessage(e, "Error occurred while creating form."));
     } finally {
         creatingWithDoctype.value = false;
     }
@@ -249,7 +255,7 @@ const verifyName = async () => {
         }
         return true;
     } catch (e: any) {
-        nameError.value = e?.message ?? "Could not verify the name.";
+        nameError.value = errorMessage(e, "Could not verify the name.");
         return false;
     } finally {
         checkingName.value = false;
@@ -271,7 +277,7 @@ const confirmCreateForm = async () => {
         showNameDialog.value = false;
         router.push({ name: "Edit Form", params: { id: data.form_document } });
     } catch (e: any) {
-        nameError.value = e?.message ?? "Could not create the form.";
+        nameError.value = errorMessage(e, "Could not create the form.");
     } finally {
         creating.value = false;
     }

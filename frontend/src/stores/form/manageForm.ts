@@ -5,6 +5,7 @@ import { toast } from "vue-sonner";
 // @ts-ignore
 import { sessionUser } from "@/data/session";
 import { useRouteData as useRouteDataStore } from "@/stores/routeData";
+import { errorMessage } from "@/utils/errorMessage";
 
 export type PermissionTypes = "read" | "write" | "share" | "submit";
 
@@ -55,11 +56,15 @@ export const useManageForm = defineStore("manageForm", () => {
   const isTogglingPublish = ref(false);
 
   // Check if the current user has share access to the form
+  // The DocShare row alone misses role-level share rights (System Manager,
+  // Marketing Manager): `formData.permissions.share` is the server's own
+  // frappe.has_permission check, which `get_form_shared_with` doesn't carry.
   const userHasShareAccess = computed<boolean>(
     () =>
-      formAccessResource.data?.find(
+      formData.value?.permissions?.share === true ||
+      (formAccessResource.data?.find(
         (user: SharedAccessUser) => user.email === sessionUser()
-      )?.share ?? false
+      )?.share ?? false)
   );
 
   const formAccessResource = createResource({
@@ -101,9 +106,7 @@ export const useManageForm = defineStore("manageForm", () => {
         toast.success("Access added successfully");
       },
       onError(error: Error) {
-        toast.error("Failed to give access to the user", {
-          description: error.message,
-        });
+        toast.error(errorMessage(error, "Failed to give access to the user."));
       },
     });
     _access.submit();
@@ -136,9 +139,7 @@ export const useManageForm = defineStore("manageForm", () => {
         toast.success("Permission set successfully");
       },
       onError(error: Error) {
-        toast.error("Failed to set permission", {
-          description: error.message,
-        });
+        toast.error(errorMessage(error, "Failed to set permission."));
       },
     });
     _permission.submit();
@@ -159,9 +160,7 @@ export const useManageForm = defineStore("manageForm", () => {
         toast.success("Access removed successfully");
       },
       onError(error: Error) {
-        toast.error("Failed to remove access", {
-          description: error.message,
-        });
+        toast.error(errorMessage(error, "Failed to remove access."));
       },
     });
     _removeAccess.submit();
@@ -191,7 +190,7 @@ export const useManageForm = defineStore("manageForm", () => {
           : "Form unpublished successfully"
       );
     } catch (e: any) {
-      toast.error(e?.message || "Failed to update form publish status");
+      toast.error(errorMessage(e, "Failed to update form publish status."));
     } finally {
       isTogglingPublish.value = false;
     }

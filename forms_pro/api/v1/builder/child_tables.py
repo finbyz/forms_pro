@@ -178,6 +178,17 @@ def is_form_owned(doctype: str) -> bool:
 
 @frappe.whitelist()
 def get_child_table_columns(doctype: str) -> dict:
+    from forms_pro.utils.form_generator import FORMS_PRO_ROLE
+
+    if FORMS_PRO_ROLE not in frappe.get_roles(frappe.session.user):
+        # This is a builder tool: it used to have no permission check at all,
+        # so any logged-in user could read the label, fieldname and type of
+        # every field of any DocType -- a site map for an attacker.
+        frappe.throw(
+            _("You need the Forms Pro User role to do this."),
+            frappe.PermissionError,
+        )
+
     if not doctype or not frappe.db.exists("DocType", doctype):
         return {"doctype": doctype, "columns": [], "editable": False}
 

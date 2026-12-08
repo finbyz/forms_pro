@@ -1,5 +1,6 @@
 import { computed, ref, watch } from "vue";
 import { createResource } from "frappe-ui";
+import { errorMessage } from "@/utils/errorMessage";
 
 export interface SubmissionFilter {
     /** Which side of the record this filter reads: a column, or one of the form's questions. */
@@ -95,7 +96,7 @@ export function useSubmissionQuery(formId: () => string, options: { pageLength?:
             rows.value = [];
             total.value = 0;
             hasMore.value = false;
-            error.value = err?.message || "Could not load submissions";
+            error.value = errorMessage(err, "Could not load submissions");
         } finally {
             loading.value = false;
         }

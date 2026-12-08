@@ -112,6 +112,16 @@ def get_user_teams(user: str | None = None, create_if_empty: bool = False):
     teams = filtered_teams
 
     if not teams and user != "Guest" and create_if_empty:
+        from forms_pro.roles import FORMS_PRO_ROLE
+
+        if FORMS_PRO_ROLE not in frappe.get_roles(user):
+            # A user without the Forms Pro role has no business owning a team:
+            # the old code created one for anyone who asked (via
+            # ignore_permissions=True, bypassing the FP Team "create" check)
+            # and made them its admin, which let them list every enabled
+            # user's name and email through get_users_for_team_addition.
+            return []
+
         # Create default team for user so they are never stranded without a team
         user_first_name = frappe.db.get_value("User", user, "first_name") or user
         team = frappe.new_doc("FP Team")
@@ -152,6 +162,14 @@ def get_team_forms(team_id: str) -> list[GetTeamFormsResponseSchema]:
     Stats are gathered with two grouped queries rather than per-form lookups,
     so the dashboard stays O(1) in round trips however many forms there are.
     """
+    # NOTE (review finding 8, pending client decision): team membership alone
+    # gives no Form read -- only DocShare does, and a form's creator is the
+    # only one shared by default (see FormGenerator._initialize_form_document)
+    # -- so switching this to get_list would make most team dashboards show
+    # almost nothing instead of filtering out a handful of cards. Whether
+    # "in my team" should itself be enough to read a form's overview card is
+    # a sharing-policy call for the client, not something to decide here.
+    # Left as get_all intentionally; see reviews/FORMS_PRO_PERMISSIONS_REVIEW_2026-12-08.md.
     forms = frappe.get_all(
         "Form",
         filters={"linked_team_id": team_id},

@@ -155,8 +155,12 @@ const dropdownItems = computed(() => [
                     </Button>
                 </Tooltip>
 
-                <!-- Publish / Unpublish Toggle Button -->
-                <Tooltip :text="isPublished ? 'Take form offline' : 'Make form publicly accessible'" placement="bottom">
+                <!-- Publish / Unpublish Toggle Button: write-gated, the server rule for toggle_form_published -->
+                <Tooltip
+                    v-if="formData?.permissions?.write"
+                    :text="isPublished ? 'Take form offline' : 'Make form publicly accessible'"
+                    placement="bottom"
+                >
                     <Button
                         :variant="isPublished ? 'subtle' : 'solid'"
                         :theme="isPublished ? 'red' : 'gray'"
@@ -171,8 +175,9 @@ const dropdownItems = computed(() => [
                     </Button>
                 </Tooltip>
 
-                <!-- Edit in Studio Button -->
+                <!-- Edit in Studio Button: write-gated, the server rule for get_form_for_edit / save -->
                 <Button
+                    v-if="formData?.permissions?.write"
                     variant="solid"
                     size="md"
                     @click="

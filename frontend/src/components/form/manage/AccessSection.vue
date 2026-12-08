@@ -156,7 +156,13 @@ function handleMembersAdded(data?: any) {
                 </p>
             </div>
             <div class="flex gap-2">
-                <Button variant="solid" size="sm" icon-left="plus" @click="openModal = true">
+                <Button
+                    v-if="manageFormStore.userHasShareAccess"
+                    variant="solid"
+                    size="sm"
+                    icon-left="plus"
+                    @click="openModal = true"
+                >
                     Share Access
                 </Button>
             </div>
@@ -188,6 +194,7 @@ function handleMembersAdded(data?: any) {
                 </div>
                 <div v-else-if="column.key === 'actions'" class="flex">
                     <Button
+                        v-if="manageFormStore.formData?.permissions?.write"
                         size="sm"
                         theme="red"
                         icon="trash"
