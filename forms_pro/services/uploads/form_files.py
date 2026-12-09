@@ -93,6 +93,9 @@ def check_file(file_name: str, content: bytes, rules: dict) -> None:
     signatures = _SIGNATURES.get(ext)
     if signatures and not content.startswith(signatures):
         frappe.throw(_("{0} is not a valid {1} file.").format(file_name, ext.upper()))
+    if ext == "webp" and content[8:12] != b"WEBP":
+        # RIFF alone also starts WAV and AVI files.
+        frappe.throw(_("{0} is not a valid {1} file.").format(file_name, ext.upper()))
     if ext in ("mp4", "mov") and content[4:8] != b"ftyp":
         frappe.throw(_("{0} is not a valid {1} file.").format(file_name, ext.upper()))
     if ext == "zip":
