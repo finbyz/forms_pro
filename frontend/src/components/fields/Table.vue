@@ -57,6 +57,8 @@ const columns = computed(() => {
                 key: column.fieldname,
                 fieldtype,
                 read_only: column.read_only ? 1 : 0,
+                // A cell holds one file URL, so an upload column takes one file.
+                ...(fieldtype === "Attach" && { field_settings: { upload: { max_files: 1 } } }),
             };
         })
         .filter((column: any): column is Record<string, any> => column !== null);

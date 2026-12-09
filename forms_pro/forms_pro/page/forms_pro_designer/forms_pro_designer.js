@@ -9,6 +9,7 @@ frappe.pages["forms-pro-designer"].on_page_load = function (wrapper) {
     wrapper.forms_designer = {page, frame};
     page.set_secondary_action(__("Close"), () => frappe.set_route(wrapper.forms_designer.listHref || "/desk/List/Form/List"));
     frame.addEventListener("load", () => {
+        followEditorRoute(wrapper);
         frame.contentDocument?.addEventListener("click", event => {
             const link = event.target.closest?.("a[href]");
             if (!link || link.target === "_blank" || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
@@ -26,12 +27,12 @@ frappe.pages["forms-pro-designer"].on_page_show = function (wrapper) {
     if (!name) return frappe.set_route("List", "Form");
     if (sidebar && frappe.boot?.module_sidebars?.[sidebar]) frappe.app?.sidebar?.select_shell(sidebar);
     const designer = wrapper.forms_designer;
-    designer.page.set_title(name);
+    designer.sidebar = sidebar || "";
     designer.listHref = formListInSidebar(sidebar);
-    designer.page.set_breadcrumbs([
-        {label: __("Forms"), href: designer.listHref},
-        {label: name, title: name},
-    ]);
+    showFormTitle(designer, name, name);
+    frappe.db.get_value("Form", name, "title").then(({message}) => {
+        if (message?.title && frappe.get_route()[1] === name) showFormTitle(designer, name, message.title);
+    });
     if (designer.name === name) return;
     const open = () => {
         designer.name = name;
@@ -53,4 +54,38 @@ function formListInSidebar(sidebar) {
     return sidebar && frappe.boot?.module_sidebars?.[sidebar]
         ? `/desk/${frappe.router.shell_slug(sidebar)}/List/Form/List`
         : "/desk/List/Form/List";
+}
+
+function showFormTitle(designer, name, title) {
+    designer.page.set_title(title);
+    designer.page.set_breadcrumbs([
+        {label: __("Forms"), href: designer.listHref},
+        {label: title, title: name},
+    ]);
+}
+
+// FB-37: the editor switches forms inside the frame (e.g. after Duplicate) with the History API.
+// Follow it, so the Desk URL, title and breadcrumb always name the form on screen.
+function followEditorRoute(wrapper) {
+    const designer = wrapper.forms_designer;
+    const win = designer.frame.contentWindow;
+    if (!win || win.__formsDesignerFollow) return;
+    win.__formsDesignerFollow = true;
+    const sync = () => {
+        const match = /\/edit-form\/([^/?#]+)/.exec(win.location.pathname);
+        const name = match && decodeURIComponent(match[1]);
+        if (!name || name === designer.name || frappe.get_route()[0] !== "forms-pro-designer") return;
+        designer.name = name; // The frame already shows it; on_page_show must not reload it.
+        frappe.route_flags.replace_route = true;
+        frappe.set_route("forms-pro-designer", name, designer.sidebar || "");
+    };
+    for (const method of ["pushState", "replaceState"]) {
+        const original = win.history[method];
+        win.history[method] = function (...args) {
+            const result = original.apply(this, args);
+            setTimeout(sync);
+            return result;
+        };
+    }
+    win.addEventListener("popstate", sync);
 }

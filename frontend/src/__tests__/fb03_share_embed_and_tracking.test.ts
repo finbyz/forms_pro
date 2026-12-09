@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+/// <reference types="node" />
 import fs from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -226,6 +227,8 @@ describe("FB-03 tracking extraction and embed script", () => {
       utm_medium: "cpc",
       utm_campaign: "bipv_2026",
       gclid: "gcl123",
+      // FB-22: the language the form was shown in goes with the submission.
+      language: expect.any(String),
     });
   });
 });
@@ -244,7 +247,7 @@ describe("FB-03 Share & Embed tab in form editor", () => {
     await nextTick();
 
     const buttons = Array.from(container.querySelectorAll("nav button"));
-    const shareButton = buttons.find((btn) => btn.textContent?.trim() === "Share & Embed");
+    const shareButton = buttons.find((btn) => btn.textContent?.trim() === "Share & Embed") as HTMLElement | undefined;
     expect(shareButton).toBeDefined();
     shareButton!.click();
     expect(updates).toEqual(["Share & Embed"]);

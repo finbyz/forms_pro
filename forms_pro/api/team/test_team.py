@@ -12,6 +12,7 @@ from forms_pro.api.team import (
     toggle_can_edit_team,
 )
 from forms_pro.tests.factories.fp_team_factory import FPTeamFactory
+from forms_pro.tests.factories.linked_form_doctype_factory import LinkedFormDoctypeFactory
 from forms_pro.tests.factories.user_factory import UserFactory
 
 
@@ -187,7 +188,8 @@ class TestAddTeamToTeam(IntegrationTestCase):
     def test_add_team_with_form_updates_assigned_teams(self) -> None:
         form = frappe.new_doc("Form")
         form.title = "Test Form"
-        form.target_doctype = "User"
+        # A placeholder DocType: "User" is a restricted target and is refused on save.
+        form.target_doctype = LinkedFormDoctypeFactory.create().name
         form.linked_team_id = self.target_team.name
         form.insert(ignore_permissions=True)
 
@@ -247,7 +249,8 @@ class TestTeamSharingAuthorisation(IntegrationTestCase):
     def test_cannot_touch_a_form_of_another_team(self) -> None:
         form = frappe.new_doc("Form")
         form.title = "Stranger Form"
-        form.target_doctype = "User"
+        # A placeholder DocType: "User" is a restricted target and is refused on save.
+        form.target_doctype = LinkedFormDoctypeFactory.create().name
         form.linked_team_id = self.stranger_team.name
         form.insert(ignore_permissions=True)
 
@@ -266,7 +269,8 @@ class TestTeamSharingAuthorisation(IntegrationTestCase):
         self.alice_second_team.save()
         form = frappe.new_doc("Form")
         form.title = "Alice Form"
-        form.target_doctype = "User"
+        # A placeholder DocType: "User" is a restricted target and is refused on save.
+        form.target_doctype = LinkedFormDoctypeFactory.create().name
         form.linked_team_id = self.alice_team.name
         form.insert(ignore_permissions=True)
 
@@ -289,7 +293,8 @@ class TestTeamSharingAuthorisation(IntegrationTestCase):
             team.save()
         form = frappe.new_doc("Form")
         form.title = "Alice Shared Form"
-        form.target_doctype = "User"
+        # A placeholder DocType: "User" is a restricted target and is refused on save.
+        form.target_doctype = LinkedFormDoctypeFactory.create().name
         form.linked_team_id = self.alice_team.name
         form.insert(ignore_permissions=True)
 
