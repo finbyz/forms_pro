@@ -1,3 +1,5 @@
+import re
+import unicodedata
 from enum import Enum
 
 import frappe
@@ -14,6 +16,7 @@ def create_form_with_doctype(
     doctype: str | None = None,
     form_name: str | None = None,
     folder: str | None = None,
+    pages: str | None = None,
 ):
     roles = frappe.get_roles(frappe.session.user)
     if FORMS_PRO_ROLE not in roles:
@@ -24,6 +27,7 @@ def create_form_with_doctype(
 
     if not doctype:
         frappe.throw(_("Select a DocType for the form."))
+    _require_target_access(doctype)
     team_id = team_id or default_team_id()
     if not team_id:
         frappe.throw(_("No Forms Pro team is available for your user."))
@@ -34,7 +38,11 @@ def create_form_with_doctype(
 
     try:
         form_generator = FormGenerator(
-            team_id=team_id, target_doctype=doctype, form_name=form_name, folder=folder
+            team_id=team_id,
+            target_doctype=doctype,
+            form_name=form_name,
+            folder=folder,
+            pages=pages,
         )
         form_generator.generate()
     except (frappe.DuplicateEntryError, frappe.ValidationError):
@@ -71,11 +79,35 @@ def _require_team_membership(team_id: str) -> None:
     require_member(team_id)
 
 
+def _require_target_access(doctype: str) -> None:
+    """A form may only be pointed at a DocType its author may create records in.
+
+    The create dialog only offers such DocTypes (see get_doctype_list), but the
+    method is callable on its own, so the same rule is checked here. A DocType
+    shared with the author, such as one their own form generated, also counts.
+    """
+    from forms_pro.services.publishing.restrictions import assert_target_allowed
+
+    assert_target_allowed(doctype)
+    if frappe.has_permission(doctype, "create"):
+        return
+    if frappe.db.exists(
+        "DocShare",
+        {"user": frappe.session.user, "share_doctype": "DocType", "share_name": doctype, "read": 1},
+    ):
+        return
+    frappe.throw(
+        _("You may not create {0} records, so a form cannot save its answers there.").format(_(doctype)),
+        frappe.PermissionError,
+    )
+
+
 @frappe.whitelist(methods=["POST"])
 def create_form(
     team_id: str | None = None,
     form_name: str | None = None,
     folder: str | None = None,
+    pages: str | None = None,
 ):
     roles = frappe.get_roles(frappe.session.user)
     if FORMS_PRO_ROLE not in roles:
@@ -95,7 +127,7 @@ def create_form(
         frappe.throw(_("Folder {0} does not exist").format(folder))
 
     try:
-        form_generator = FormGenerator(team_id=team_id, form_name=form_name, folder=folder)
+        form_generator = FormGenerator(team_id=team_id, form_name=form_name, folder=folder, pages=pages)
         form_generator.generate()
     except (frappe.DuplicateEntryError, frappe.ValidationError):
         raise
@@ -141,18 +173,55 @@ SUBMISSION_STATUS_FIELDOPTIONS = {
 }
 
 def normalize_form_name(form_name: str) -> str:
-    """The form name doubles as the DocType name, so collapse whitespace only."""
+    """The form's title: any characters, with the whitespace collapsed."""
     name = " ".join((form_name or "").split()).strip()
     if not name:
         frappe.throw(_("Please enter a form name."), frappe.ValidationError)
     return name
 
 
+# Frappe allows letters, digits, spaces, underscores and hyphens in a DocType
+# name, starting with a letter, and only ASCII ones.
+_DOCTYPE_NAME_MAX = 55
+_TRANSLITERATE = str.maketrans({"ß": "ss", "ẞ": "SS", "æ": "ae", "Æ": "AE", "ø": "o", "Ø": "O", "œ": "oe", "Œ": "OE"})
+
+
+def doctype_name_for(form_name: str) -> str:
+    """
+    A valid, unused DocType name for a form's own records.
+
+    The form's title stays exactly as typed ("Stammtisch 18.11. Zürich"). Only
+    the DocType behind it needs a restricted name, so dots, slashes, umlauts and
+    the like are cleaned up here instead of failing with a DocType error.
+    """
+    title = normalize_form_name(form_name)
+    text = unicodedata.normalize("NFKD", title.translate(_TRANSLITERATE))
+    text = text.encode("ascii", "ignore").decode()
+    text = re.sub(r"[^A-Za-z0-9 _-]+", " ", text)
+    text = re.sub(r"^[^A-Za-z]+", "", text)
+    text = " ".join(text.split())[:_DOCTYPE_NAME_MAX].strip(" -_")
+    if len(text) < 2:
+        text = "Form"
+    candidate, counter = text, 1
+    while frappe.db.exists("DocType", candidate):
+        counter += 1
+        candidate = f"{text} {counter}"
+    return candidate
+
+
 @frappe.whitelist()
 def check_form_name_available(form_name: str) -> dict:
-    """Used by the create dialog to validate before submitting."""
+    """
+    Used by the create dialog to validate before submitting.
+
+    Any name is fine now: `doctype_name` is what the form's own DocType will be
+    called, which can differ from the title when the title has odd characters.
+    """
     name = normalize_form_name(form_name)
-    return {"name": name, "available": not bool(frappe.db.exists("DocType", name))}
+    return {"name": name, "available": True, "doctype_name": doctype_name_for(name)}
+
+
+PAGE_CHOICES = ("single", "multi")
 
 
 class FormGenerator:
@@ -162,11 +231,15 @@ class FormGenerator:
         target_doctype: str | None = None,
         form_name: str | None = None,
         folder: str | None = None,
+        pages: str | None = None,
     ) -> None:
         self.doctype = None
         self.team_id = team_id
         self.form_name = form_name
         self.folder = folder
+        self.pages = (pages or "single").lower()
+        if self.pages not in PAGE_CHOICES:
+            frappe.throw(_("Pages must be single or multi."), frappe.ValidationError)
         if target_doctype:
             self.doctype = frappe.get_doc("DocType", target_doctype)
 
@@ -181,14 +254,7 @@ class FormGenerator:
 
         # The DocType is named after the form so the desk shows something
         # meaningful, rather than a wall of generated formspro_* tables.
-        doctype_name = normalize_form_name(self.form_name)
-        if frappe.db.exists("DocType", doctype_name):
-            frappe.throw(
-                _("A DocType named {0} already exists. Please choose another form name.").format(
-                    doctype_name
-                ),
-                frappe.DuplicateEntryError,
-            )
+        doctype_name = doctype_name_for(self.form_name)
 
         placeholder_doctype = frappe.new_doc("DocType")
         placeholder_doctype.name = doctype_name
@@ -244,7 +310,7 @@ class FormGenerator:
     def _initialize_form_document(self) -> None:
         form_document = frappe.new_doc("Form")
         form_document.target_doctype = self.doctype.name
-        form_document.title = self.form_name or self.doctype.name
+        form_document.title = normalize_form_name(self.form_name) if self.form_name else self.doctype.name
         form_document.status = "Draft"
         form_document.linked_team_id = self.team_id
         if self.folder:
@@ -255,6 +321,21 @@ class FormGenerator:
 
         if theme := default_theme():
             form_document.theme, form_document.theme_overrides_json = theme
+        if self.pages == "multi":
+            # A leading Page Break only names the first step; the second one
+            # starts step two. Both are empty, ready for fields.
+            for index in (1, 2):
+                form_document.append(
+                    "fields",
+                    {
+                        "fieldtype": "Page Break",
+                        "label": f"Step {index}",
+                        "fieldname": f"section_{index}",
+                        "row_index": index - 1,
+                        "column_index": 0,
+                        "cell_index": 0,
+                    },
+                )
         form_document.insert(ignore_permissions=True)
 
         add_docshare(

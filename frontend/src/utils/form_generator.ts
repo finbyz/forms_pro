@@ -4,7 +4,8 @@ export const createNewFormWithDoctype = async (
   linked_doctype: string,
   team_id: string,
   form_name?: string,
-  folder?: string
+  folder?: string,
+  pages?: "single" | "multi"
 ) => {
   const form = createResource({
     url: "forms_pro.utils.form_generator.create_form_with_doctype",
@@ -14,6 +15,7 @@ export const createNewFormWithDoctype = async (
         team_id: team_id,
         form_name: form_name,
         folder: folder,
+        pages: pages,
       };
     },
   });
@@ -25,7 +27,8 @@ export const createNewFormWithDoctype = async (
 export const createNewForm = async (
   team_id: string,
   form_name: string,
-  folder?: string
+  folder?: string,
+  pages?: "single" | "multi"
 ) => {
   const form = createResource({
     url: "forms_pro.utils.form_generator.create_form",
@@ -34,6 +37,7 @@ export const createNewForm = async (
         team_id: team_id,
         form_name: form_name,
         folder: folder,
+        pages: pages,
       };
     },
   });

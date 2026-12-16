@@ -814,16 +814,69 @@ def set_form_permission(
 
 @frappe.whitelist()
 def get_doctype_list() -> list[str]:
-    if not frappe.has_permission("DocType", "read"):
-        frappe.throw(_("You do not have read access to this doctype"))
+    """
+    The DocTypes this user may point a form at (Lead, Contact, Customer, ...).
 
-    return frappe.db.get_list(
-        "DocType",
-        filters={"istable": 0},
-        pluck="name",
-        order_by="name",
-        limit_page_length=99999,
-    )
+    The list used to be read with the user's permission on the DocType
+    DocType, which only System Managers have. Anyone else saw an empty list or
+    just the DocTypes shared with them (their own generated ones), so a form
+    could not be pointed at Lead or Contact. A form writes records, so the test
+    is the user's permission to create records of that DocType. Restricted
+    targets (User, Role, ...), Single DocTypes and child tables are left out,
+    since a form can never use them.
+    """
+    from forms_pro.services.publishing.restrictions import RESTRICTED_TARGETS
+
+    roles = frappe.get_roles()
+    candidates: set[str] = set()
+    shared: set[str] = set()
+    if "System Manager" in roles:
+        candidates.update(
+            frappe.get_all(
+                "DocType",
+                filters={"istable": 0, "issingle": 0, "is_virtual": 0},
+                pluck="name",
+                limit_page_length=0,
+            )
+        )
+    else:
+        # One query on the permission rules instead of a check per DocType.
+        for rule_doctype in ("DocPerm", "Custom DocPerm"):
+            candidates.update(
+                frappe.get_all(
+                    rule_doctype,
+                    filters={"role": ("in", roles), "permlevel": 0, "create": 1},
+                    pluck="parent",
+                    limit_page_length=0,
+                    ignore_permissions=True,
+                )
+            )
+        # DocTypes shared with the user, such as the ones their own forms generated.
+        shared.update(
+            frappe.get_all(
+                "DocShare",
+                filters={"user": frappe.session.user, "share_doctype": "DocType", "read": 1},
+                pluck="share_name",
+                limit_page_length=0,
+                ignore_permissions=True,
+            )
+        )
+        candidates.update(shared)
+
+    allowed: list[str] = []
+    usable = {
+        row.name
+        for row in frappe.get_all(
+            "DocType",
+            filters={"name": ("in", list(candidates)), "istable": 0, "issingle": 0, "is_virtual": 0},
+            fields=["name"],
+            limit_page_length=0,
+        )
+    } if candidates else set()
+    for name in sorted(usable - RESTRICTED_TARGETS):
+        if name in shared or frappe.has_permission(name, "create"):
+            allowed.append(name)
+    return allowed
 
 
 @frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method
