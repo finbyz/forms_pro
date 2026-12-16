@@ -39,7 +39,15 @@ def get_secret_key() -> str | None:
     this module used to) returns the encrypted value, so verification against
     Google could never succeed.
     """
-    return get_settings().get_password("recaptcha_secret_key", raise_exception=False)
+    try:
+        return get_settings().get_password("recaptcha_secret_key", raise_exception=False)
+    except Exception:
+        # A secret that cannot be decrypted (site restored under another
+        # encryption key) is a setup problem. It used to reach the visitor as
+        # "Failed to decrypt key ... check site_config.json". Treat it as no
+        # secret: the check fails closed and the log says why.
+        frappe.log_error("The reCAPTCHA secret could not be decrypted.", "Forms Pro CAPTCHA")
+        return None
 
 
 def get_threshold() -> float:
