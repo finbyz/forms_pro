@@ -417,6 +417,7 @@ class SubmissionProcessor:
                 mapped[target] = multiselect_rows(definition, field, mapped[target])
                 if field.fieldtype != "Table":
                     self.multiselect_targets.add(target)
+        self.mapped_targets = set(mapped)
         self.warnings = mapping_warnings(
             self.form_doc, self.fields, self.form_data, strategy=self.record_strategy
         )
@@ -506,18 +507,34 @@ class SubmissionProcessor:
                     # The value comes from the visitor's URL: only plain names
                     # ("google", "bipv-2026", "solarcolor.ch") become new records,
                     # and a parallel submission creating the same one is no error.
+                    # Anything else ("Stammtisch/2026", "mail:news") is cleaned up
+                    # rather than dropped, so Source and Campaign are not left empty.
                     if not _UTM_VALUE.fullmatch(value):
-                        continue
-                    frappe.get_doc({"doctype": link_doctype, "name": value}).insert(
-                        ignore_permissions=True, ignore_if_duplicate=True
-                    )
+                        value = re.sub(r"[^\w .\-]+", "-", value).strip(" .-")[:100]
+                        if not value or not _UTM_VALUE.fullmatch(value):
+                            continue
+                    if not frappe.db.exists(link_doctype, value):
+                        frappe.get_doc({"doctype": link_doctype, "name": value}).insert(
+                            ignore_permissions=True, ignore_if_duplicate=True
+                        )
             target_doc.set(fieldname, value)
         if meta.has_field("utm_content") and not target_doc.get("utm_content") and metadata.get("utm_content"):
             target_doc.set("utm_content", str(metadata["utm_content"])[:140])
         # A new record gets the visitor's language even over the DocType's
         # default ("en" on Lead); an existing one keeps the language it has.
+        # A language the form sets itself -- a hidden field with a fixed value
+        # ("de" on the German form), or an answer -- is the author's choice and
+        # stays; the page language only fills a record the form left blank (FB-14).
+        form_sets_language = "language" in (
+            getattr(self, "mapped_targets", None) or set()
+        ) or "language" in (getattr(self, "fixed_targets", None) or set())
         language = self._language()
-        if language and meta.has_field("language") and (is_new or not target_doc.get("language")):
+        if (
+            language
+            and meta.has_field("language")
+            and not form_sets_language
+            and (is_new or not target_doc.get("language"))
+        ):
             target_doc.set("language", language)
 
     def _sync_contact(self, submission_name: str, target_doc: Any, email: Any) -> str | None:
@@ -526,8 +543,12 @@ class SubmissionProcessor:
             return None
         if getattr(self, "contact_values", None) is None:
             self.contact_values, self.contact_rules = {}, {}
+        # The Contact speaks the language the form set on the Lead, if it set one.
+        language = self._language()
+        if "language" in (getattr(self, "mapped_targets", None) or set()):
+            language = target_doc.get("language") or language
         contact = sync_lead_contact(
-            target_doc, str(email), self.contact_values, self.contact_rules, self._language()
+            target_doc, str(email), self.contact_values, self.contact_rules, language
         )
         if contact:
             frappe.db.set_value("FP Form Submission", submission_name, "contact", contact, update_modified=False)
