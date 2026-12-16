@@ -67,9 +67,10 @@ def record_subscriptions(processor, submission_name: str, email: Any) -> list[st
     if language and language not in languages():
         language = None
     source = _("Form: {0}").format(processor.form_doc.title or processor.form_id)[:140]
-    # Review H6: a public form lets anyone type any address. Unless the person is
-    # signed in and subscribes their own address, every mailing type needs the
-    # double opt-in, as on finbyzreach's own sign-up page.
+    # A public form lets anyone type any address, so a request never undoes an
+    # opt-out (finbyzreach keeps such a row Unsubscribed until the mailbox owner
+    # confirms). Whether a ticked mailing type needs the confirmation e-mail is
+    # that type's own "Double opt-in" setting, as on finbyzreach's sign-up page.
     user = frappe.session.user
     own_address = user != "Guest" and (frappe.db.get_value("User", user, "email") or "").strip().lower() == email
     batch: list[tuple[str, str]] = []

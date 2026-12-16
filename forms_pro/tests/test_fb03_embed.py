@@ -77,7 +77,8 @@ class TestAllowedEmbedOrigins(FrappeTestCase):
         ):
             get_context(frappe._dict())
         self.assertEqual(headers.get("Content-Security-Policy"), expected)
-        self.assertEqual(headers.get("X-Frame-Options"), "ALLOWALL")
+        # ALLOWALL is not a valid X-Frame-Options value; frame-ancestors alone decides.
+        self.assertIsNone(headers.get("X-Frame-Options"))
 
         edit_headers = Headers()
         with patch.object(frappe.local, "response_headers", edit_headers, create=True), patch.object(
