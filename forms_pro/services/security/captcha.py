@@ -46,7 +46,10 @@ def get_secret_key() -> str | None:
         # encryption key) is a setup problem. It used to reach the visitor as
         # "Failed to decrypt key ... check site_config.json". Treat it as no
         # secret: the check fails closed and the log says why.
-        frappe.log_error("The reCAPTCHA secret could not be decrypted.", "Forms Pro CAPTCHA")
+        cache_key = "forms_pro:captcha_undecryptable_logged"
+        if not frappe.cache().get_value(cache_key):
+            frappe.cache().set_value(cache_key, 1, expires_in_sec=3600)
+            frappe.log_error("The reCAPTCHA secret could not be decrypted.", "Forms Pro CAPTCHA")
         return None
 
 

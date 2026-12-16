@@ -50,9 +50,13 @@ def validate_public_form_url(value):
 
 
 def public_form_base_url():
-    """Where visitors open forms: the configured address, else this site's own."""
-    configured = (frappe.get_cached_doc("Forms Pro Settings").get("public_form_url") or "").strip()
-    return configured or frappe.utils.get_url()
+    """The configured Public Form Address, or "" when forms use the address they are opened at.
+
+    No server-side fallback on purpose: `get_url()` can differ from the host the
+    author is actually on (a wrong host_name, a proxy), and a share link that
+    names another host is worse than none. The browser falls back to its own origin.
+    """
+    return (frappe.get_cached_doc("Forms Pro Settings").get("public_form_url") or "").strip()
 
 
 def public_watermark():

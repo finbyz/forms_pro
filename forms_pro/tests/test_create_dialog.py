@@ -22,6 +22,20 @@ from forms_pro.utils.form_generator import (
 from forms_pro.utils.teams import get_user_teams
 
 
+def _new_user(test, *traits):
+    """A throwaway user, removed afterwards (Frappe allows 60 new users an hour)."""
+    user = UserFactory.create(*traits)
+
+    def remove():
+        frappe.set_user("Administrator")
+        for team in frappe.get_all("FP Team", filters={"owner": user.name}, pluck="name"):
+            frappe.delete_doc("FP Team", team, force=True, ignore_permissions=True)
+        frappe.delete_doc("User", user.name, force=True, ignore_permissions=True)
+
+    test.addCleanup(remove)
+    return user
+
+
 def _clean_up_generated(test, generator):
     """Remove the Form and the DocType a generator made; DocType tables outlive a rollback."""
 
@@ -69,7 +83,7 @@ class TestFormNames(IntegrationTestCase):
         self.assertEqual(result["doctype_name"], f"{first} 2")
 
     def test_form_with_a_dot_keeps_its_title(self):
-        user = UserFactory.create("with_forms_pro_role")
+        user = _new_user(self, "with_forms_pro_role")
         frappe.set_user(user.name)
         team = get_user_teams(create_if_empty=True)[0]["name"]
         title = f"Stammtisch 18.11. {frappe.utils.random_string(6)}"
@@ -86,7 +100,7 @@ class TestPageChoice(IntegrationTestCase):
         super().tearDown()
 
     def _team(self):
-        user = UserFactory.create("with_forms_pro_role")
+        user = _new_user(self, "with_forms_pro_role")
         frappe.set_user(user.name)
         return get_user_teams(create_if_empty=True)[0]["name"]
 
@@ -116,7 +130,7 @@ class TestTargetChoices(IntegrationTestCase):
         super().tearDown()
 
     def test_forms_pro_user_without_crm_rights_sees_no_lead(self):
-        user = UserFactory.create("with_forms_pro_role")
+        user = _new_user(self, "with_forms_pro_role")
         frappe.set_user(user.name)
         options = get_doctype_list()
         self.assertNotIn("User", options)
@@ -124,7 +138,7 @@ class TestTargetChoices(IntegrationTestCase):
         self.assertNotIn("Lead", options)
 
     def test_user_who_may_create_leads_is_offered_lead_and_contact(self):
-        user = UserFactory.create("with_forms_pro_role")
+        user = _new_user(self, "with_forms_pro_role")
         user.add_roles("Sales User")
         frappe.set_user(user.name)
         options = get_doctype_list()
@@ -140,7 +154,7 @@ class TestTargetChoices(IntegrationTestCase):
         self.assertNotIn("Contact Email", options)
 
     def test_create_refuses_a_doctype_the_author_may_not_create(self):
-        user = UserFactory.create("with_forms_pro_role")
+        user = _new_user(self, "with_forms_pro_role")
         frappe.set_user(user.name)
         with self.assertRaises(frappe.PermissionError):
             create_form_with_doctype(doctype="Lead", form_name="Zz Lead form")

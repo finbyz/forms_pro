@@ -827,6 +827,13 @@ def get_doctype_list() -> list[str]:
     """
     from forms_pro.services.publishing.restrictions import RESTRICTED_TARGETS
 
+    # Checking create permission for every DocType loads each one's meta, which
+    # takes several seconds the first time. A permission change shows up within
+    # ten minutes.
+    cache_key = f"forms_pro:target_doctypes:{frappe.session.user}"
+    if (cached := frappe.cache().get_value(cache_key)) is not None:
+        return cached
+
     roles = frappe.get_roles()
     candidates: set[str] = set()
     shared: set[str] = set()
@@ -876,6 +883,7 @@ def get_doctype_list() -> list[str]:
     for name in sorted(usable - RESTRICTED_TARGETS):
         if name in shared or frappe.has_permission(name, "create"):
             allowed.append(name)
+    frappe.cache().set_value(cache_key, allowed, expires_in_sec=600)
     return allowed
 
 

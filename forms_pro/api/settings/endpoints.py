@@ -12,7 +12,7 @@ from forms_pro.services.form_settings import (
 
 @frappe.whitelist()
 def get_public_form_url() -> str:
-    """The address share links and embed codes start with (FB-04)."""
+    """The address share links and embed codes start with (FB-04); empty means this site's own."""
     return public_form_base_url()
 
 

@@ -34,11 +34,11 @@ class TestPublicFormAddress(IntegrationTestCase):
             with self.assertRaises(frappe.ValidationError, msg=bad):
                 validate_public_form_url(bad)
 
-    def test_base_url_uses_the_setting_else_the_site(self):
+    def test_base_url_is_the_setting_or_empty(self):
         settings = MagicMock()
         settings.get.return_value = "https://forms.megasol.ch"
         with patch.object(form_settings.frappe, "get_cached_doc", return_value=settings):
             self.assertEqual(public_form_base_url(), "https://forms.megasol.ch")
         settings.get.return_value = ""
         with patch.object(form_settings.frappe, "get_cached_doc", return_value=settings):
-            self.assertEqual(public_form_base_url(), frappe.utils.get_url())
+            self.assertEqual(public_form_base_url(), "")
