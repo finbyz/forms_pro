@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePublicFormBase } from "@/composables/usePublicFormBase";
 import { computed, ref } from "vue";
 import { Button, FormControl, Tooltip } from "frappe-ui";
 import { useManageForm } from "@/stores/form/manageForm";
@@ -27,10 +28,11 @@ const embedHeight = ref("650");
 const embedWidth = ref("100%");
 const embedBorder = ref(true);
 
+const publicBase = usePublicFormBase();
 const fullPublicUrl = computed(() => {
     const route = formRoute.value;
     if (!route) return "";
-    return `${window.location.origin}/forms/p/${route}`;
+    return `${publicBase.value}/forms/p/${route}`;
 });
 
 /**
@@ -50,7 +52,7 @@ const embedCode = computed(() => {
     const route = formRoute.value;
     if (!route) return "<!-- Form URL not available -->";
 
-    const origin = window.location.origin;
+    const origin = publicBase.value;
     const src = `${origin}/api/method/forms_pro.api.v1.public.get_embed_script`;
     const height = embedHeight.value?.trim();
     const width = embedWidth.value?.trim() || "100%";

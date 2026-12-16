@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePublicFormBase } from "@/composables/usePublicFormBase";
 import { computed } from "vue";
 import { Badge, Button, Dropdown, Tooltip } from "frappe-ui";
 import { useManageForm } from "@/stores/form/manageForm";
@@ -20,9 +21,10 @@ const publicPath = computed(() => {
     return route ? `/forms/p/${route}` : "";
 });
 
+const publicBase = usePublicFormBase();
 const fullPublicUrl = computed(() => {
     if (!publicPath.value) return "";
-    return `${window.location.origin}${publicPath.value}`;
+    return `${publicBase.value}${publicPath.value}`;
 });
 
 const deskDocTypeUrl = computed(() => {

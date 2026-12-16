@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePublicFormBase } from "@/composables/usePublicFormBase";
 import { Badge, Button, Tooltip } from "frappe-ui";
 import { computed } from "vue";
 import { useRouter } from "vue-router";
@@ -18,8 +19,9 @@ const statusTheme = computed(() =>
 );
 const submissionCount = computed<number>(() => props.form.submission_count ?? 0);
 
+const publicBase = usePublicFormBase();
 const publicUrl = computed(() =>
-    props.form.route ? `${window.location.origin}/forms/p/${props.form.route}` : ""
+    props.form.route ? `${publicBase.value}/forms/p/${props.form.route}` : ""
 );
 
 /** "3 hours ago" style, because an exact timestamp isn't what you scan for. */

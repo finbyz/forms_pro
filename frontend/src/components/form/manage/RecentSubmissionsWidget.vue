@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePublicFormBase } from "@/composables/usePublicFormBase";
 import { computed } from "vue";
 import { Button, Tooltip } from "frappe-ui";
 import { useManageForm } from "@/stores/form/manageForm";
@@ -23,10 +24,12 @@ function goToSubmissions() {
     }
 }
 
+const publicBase = usePublicFormBase();
+
 function copyLink() {
     const route = formData.value?.route;
     if (route) {
-        const url = `${window.location.origin}/forms/p/${route}`;
+        const url = `${publicBase.value}/forms/p/${route}`;
         copy(url);
         toast.success("Form link copied to clipboard");
     }

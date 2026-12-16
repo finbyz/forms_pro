@@ -32,6 +32,29 @@ def validate_web_url(value, label):
     return value
 
 
+def validate_public_form_url(value):
+    """The address forms are shared at: scheme and host (and port), nothing after it."""
+    value = validate_web_url(value, "Public Form Address").rstrip("/")
+    if not value:
+        return ""
+    parsed = urlsplit(value)
+    if parsed.path or parsed.query or parsed.fragment:
+        frappe.throw(
+            _("Public Form Address must be the address only, for example {0}, without a path.").format(
+                "https://forms.example.com"
+            )
+        )
+    if parsed.scheme.lower() != "https" and parsed.hostname not in ("localhost", "127.0.0.1"):
+        frappe.throw(_("Public Form Address must start with https://."))
+    return f"{parsed.scheme.lower()}://{parsed.netloc.lower()}"
+
+
+def public_form_base_url():
+    """Where visitors open forms: the configured address, else this site's own."""
+    configured = (frappe.get_cached_doc("Forms Pro Settings").get("public_form_url") or "").strip()
+    return configured or frappe.utils.get_url()
+
+
 def public_watermark():
     settings = frappe.get_cached_doc("Forms Pro Settings")
     label = (settings.get("watermark_label") or "").strip()

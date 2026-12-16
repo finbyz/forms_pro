@@ -2,7 +2,18 @@ import frappe
 from frappe.utils import cint
 from frappe.core.doctype.navbar_settings.navbar_settings import get_app_logo
 
-from forms_pro.services.form_settings import allowed_embed_origins, parse_embed_origins, public_watermark
+from forms_pro.services.form_settings import (
+    allowed_embed_origins,
+    parse_embed_origins,
+    public_form_base_url,
+    public_watermark,
+)
+
+
+@frappe.whitelist()
+def get_public_form_url() -> str:
+    """The address share links and embed codes start with (FB-04)."""
+    return public_form_base_url()
 
 
 @frappe.whitelist()

@@ -14,6 +14,8 @@
         "watermark_enabled",
         "watermark_label",
         "watermark_url",
+        "public_address_section",
+        "public_form_url",
         "stylesheet_section",
         "default_stylesheet_url",
         "allowed_stylesheet_hosts",
@@ -28,6 +30,17 @@
         "require_virus_scan"
     ],
     "fields": [
+        {
+            "fieldname": "public_address_section",
+            "fieldtype": "Section Break",
+            "label": "Public Form Address"
+        },
+        {
+            "fieldname": "public_form_url",
+            "fieldtype": "Data",
+            "label": "Public Form Address",
+            "description": "The address visitors open forms at, for example https://forms.megasol.ch. Share links and embed codes use it. Leave empty to use this site's own address. The domain must point to this site."
+        },
         {
             "fieldname": "stylesheet_section",
             "fieldtype": "Section Break",

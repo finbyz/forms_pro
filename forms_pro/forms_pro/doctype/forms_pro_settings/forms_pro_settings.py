@@ -14,6 +14,10 @@ class FormsProSettings(Document):
             parse_embed_origins(self.get("allowed_embed_origins"))
         )
 
+        from forms_pro.services.form_settings import validate_public_form_url
+
+        self.public_form_url = validate_public_form_url(self.get("public_form_url"))
+
         hosts = [
             h.strip().lower()
             for h in (self.get("allowed_stylesheet_hosts") or "").replace(",", "\n").splitlines()
