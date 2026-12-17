@@ -23,7 +23,7 @@ from forms_pro.services.field_settings import (
 )
 from forms_pro.services.mapping.adapters import get_adapter
 from forms_pro.services.mapping.rules import effective_target, mapping_warnings, matching_field, multiselect_rows
-from forms_pro.services.submissions.contacts import contact_target, sync_lead_contact
+from forms_pro.services.submissions.contacts import contact_target, is_contact_channel_field, sync_lead_contact
 from forms_pro.utils.form_generator import (
     LINKED_FORM_FIELDOPTIONS,
     SUBMISSION_STATUS_FIELDOPTIONS,
@@ -395,7 +395,16 @@ class SubmissionProcessor:
             elif mapping_type == "Direct":
                 # Hidden and read-only fields are both set by whoever built the
                 # form, never by the visitor, so the payload is ignored for them.
-                if field.hidden or getattr(field, "read_only", 0):
+                # Except Contact's own email_id/phone/mobile_no: the builder marks
+                # these read-only because they inherit that flag from Contact's
+                # schema (where it means "derived from email_ids/phone_nos", not
+                # "author-controlled"), but the visitor's answer is exactly how
+                # those child tables get populated (see mirror_contact_channels).
+                author_controlled = field.hidden or (
+                    getattr(field, "read_only", 0)
+                    and not is_contact_channel_field(self.form_doc.target_doctype, target)
+                )
+                if author_controlled:
                     self.fixed_targets.add(target)
                     if field.default not in (None, ""):
                         mapped[target] = field.default

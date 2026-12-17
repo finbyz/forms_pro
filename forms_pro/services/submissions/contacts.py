@@ -18,6 +18,22 @@ from forms_pro.services.field_settings import UPDATE_ADD, UPDATE_FILL_EMPTY, UPD
 
 CONTACT_PREFIX = "contact."
 
+#: Contact's own derived columns (Ch.17 FB-10). The builder marks a form field
+#: imported from a read-only target column as author-controlled, correctly so
+#: for a column fetched from elsewhere (a Supplier's Mobile fetched from its
+#: primary Contact, say) -- a visitor's answer there would be pointless, since
+#: Frappe recomputes it anyway. But these three are read-only on Contact for a
+#: different reason: Contact derives them from its own email_ids/phone_nos
+#: child tables, which a form aimed at Contact is exactly how a visitor's
+#: answer reaches them (see ``mirror_contact_channels``). Treating them as
+#: author-only here discarded every visitor's answer before mapping ever ran.
+CONTACT_CHANNEL_FIELDS = frozenset({"email_id", "phone", "mobile_no"})
+
+
+def is_contact_channel_field(doctype: str | None, target_field: str | None) -> bool:
+    """Whether ``target_field`` is one of Contact's own derived channel columns."""
+    return doctype == "Contact" and target_field in CONTACT_CHANNEL_FIELDS
+
 
 def contact_target(target_field: str | None) -> str | None:
     """The Contact fieldname of a ``contact.<fieldname>`` target, else None."""
@@ -126,3 +142,40 @@ def sync_lead_contact(
     else:
         contact.save(ignore_permissions=True)
     return contact.name
+
+
+def mirror_contact_channels(contact) -> None:
+    """
+    Keep a Contact's email_id/phone/mobile_no from being wiped by its own save.
+
+    Contact derives these three columns from its own ``email_ids``/``phone_nos``
+    child tables every time it is saved (``set_primary_email``/``set_primary``
+    in core Frappe): if those tables are empty, the column is reset to "". A
+    form that maps straight onto ``email_id``, ``phone`` or ``mobile_no`` (a
+    form whose target is Contact itself, rather than the Lead's own Contact
+    that ``sync_lead_contact`` already handles) never touches those tables, so
+    the visitor's address or number was silently discarded once the record
+    was saved (Ch.17 FB-10).
+
+    Mirrors the same single-row pattern ``sync_lead_contact`` already uses:
+    the first address/number becomes primary, and an address or number
+    already present is never duplicated.
+    """
+    email = (contact.get("email_id") or "").strip()
+    if email and not any(
+        (row.email_id or "").strip().lower() == email.lower() for row in contact.get("email_ids") or []
+    ):
+        contact.append("email_ids", {"email_id": email, "is_primary": 0 if contact.get("email_ids") else 1})
+
+    phone = (contact.get("phone") or "").strip()
+    if phone and not any(
+        (row.phone or "").strip() == phone and row.get("is_primary_phone") for row in contact.get("phone_nos") or []
+    ):
+        contact.append("phone_nos", {"phone": phone, "is_primary_phone": 1})
+
+    mobile_no = (contact.get("mobile_no") or "").strip()
+    if mobile_no and not any(
+        (row.phone or "").strip() == mobile_no and row.get("is_primary_mobile_no")
+        for row in contact.get("phone_nos") or []
+    ):
+        contact.append("phone_nos", {"phone": mobile_no, "is_primary_mobile_no": 1})

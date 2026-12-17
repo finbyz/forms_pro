@@ -240,6 +240,35 @@ class GenericAdapter(TargetAdapter):
             self.supports_submit = True
 
 
+class ContactAdapter(GenericAdapter):
+    """
+    Contact is not an ordinary DocType: it derives email_id, phone and
+    mobile_no from its own email_ids/phone_nos child tables on every save, and
+    wipes them back to "" when those tables are empty (Ch.17 FB-10). A form
+    mapped straight onto those three columns needs the same child-row
+    mirroring ``sync_lead_contact`` already does for a Lead's own Contact, or
+    the visitor's address and number are silently lost.
+    """
+
+    def prepare_document(
+        self,
+        mapped_data: dict[str, Any],
+        existing: Document | None = None,
+        *,
+        form_name: str | None = None,
+        submission_date: Any = None,
+    ) -> Document:
+        doc = super().prepare_document(
+            mapped_data, existing=existing, form_name=form_name, submission_date=submission_date
+        )
+        from forms_pro.services.submissions.contacts import mirror_contact_channels
+
+        mirror_contact_channels(doc)
+        return doc
+
+
 def get_adapter(doctype: str) -> TargetAdapter:
     """Factory: returns the appropriate adapter for a target DocType."""
+    if doctype == "Contact":
+        return ContactAdapter(doctype)
     return GenericAdapter(doctype)
