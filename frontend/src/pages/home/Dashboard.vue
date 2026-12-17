@@ -37,7 +37,7 @@
                         </button>
                     </div>
                 </div>
-                <div v-if="user.user?.has_desk_access" class="flex flex-col gap-1">
+                <div v-if="user.hasFormsProRole" class="flex flex-col gap-1">
                     <label class="text-sm font-medium">Save the answers in</label>
                     <Combobox
                         v-model="selectedTarget"
@@ -121,6 +121,7 @@ import {
 import {
     createNewFormWithDoctype,
     createNewForm,
+    pickDefaultTarget,
 } from "@/utils/form_generator";
 import FormPreviewCard from "@/components/dashboard/FormPreviewCard.vue";
 const router = useRouter();
@@ -137,7 +138,10 @@ const pageChoices = [
     { value: "multi", label: "Multi-page", hint: "Steps with a Next button" },
 ] as const;
 // Empty means "a list of its own": the server makes a new DocType for the form.
-// Anything else is an existing DocType such as Lead or Contact.
+// Anything else is an existing DocType such as Lead or Contact. Defaults to
+// Lead (or Contact) once the DocType list arrives, so leaving the field alone
+// no longer creates a new DocType by accident (Ch.17 FB-10) -- a user who
+// genuinely wants a list of their own still has to clear the field.
 const selectedTarget = ref<string | null>(null);
 const creating = ref(false);
 const user = useUser();
@@ -171,6 +175,23 @@ const folderOptions = computed(() => [
 
 const folderToSave = () => (selectedFolder.value === NO_FOLDER ? undefined : selectedFolder.value);
 
+// True once a default has been applied for the dialog that is currently (or
+// was last) open, so clearing the field back to empty is a real choice.
+const targetDefaulted = ref(false);
+
+// Picks Lead, else Contact, as the default target once the list arrives --
+// but never overrides a target the user already picked or deliberately
+// cleared back to "a list of its own" while the dialog is open.
+const applyDefaultTarget = () => {
+    if (!showNameDialog.value) return;
+    const options = (doctypesList.data as string[] | undefined) || [];
+    const picked = pickDefaultTarget(options, selectedTarget.value, targetDefaulted.value);
+    if (picked && picked !== selectedTarget.value) {
+        selectedTarget.value = picked;
+        targetDefaulted.value = true;
+    }
+};
+
 const handleCreateDraftForm = () => {
     if (!user.currentTeam?.name) {
         toast.error("Error occured while creating form. User has no default team.");
@@ -180,12 +201,17 @@ const handleCreateDraftForm = () => {
     nameError.value = "";
     pages.value = "single";
     selectedTarget.value = null;
+    targetDefaulted.value = false;
     selectedFolder.value = NO_FOLDER;
     if (!foldersList.data?.length) {
         foldersList.fetch();
     }
-    if (user.user?.has_desk_access && !doctypesList.data?.length) {
-        doctypesList.fetch();
+    if (user.hasFormsProRole) {
+        if (!doctypesList.data?.length) {
+            doctypesList.fetch();
+        } else {
+            applyDefaultTarget();
+        }
     }
     showNameDialog.value = true;
 };
@@ -245,13 +271,17 @@ watch(
 
 watch(
     () => user.user,
-    (user) => {
-        if (user && user.has_desk_access) {
+    (userDoc) => {
+        if (userDoc && user.hasFormsProRole) {
             doctypesList.fetch();
         }
     },
     { immediate: true }
 );
+
+// The list can take a few seconds the first time (see get_doctype_list); the
+// dialog is already open by then, so apply the default once it arrives.
+watch(() => doctypesList.data, applyDefaultTarget);
 
 watch(showNameDialog, (open) => {
     if (!open) {

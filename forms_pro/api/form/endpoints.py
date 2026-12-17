@@ -812,6 +812,12 @@ def set_form_permission(
     )
 
 
+# The targets a form usually writes to. Pinned first in the list so they are
+# not lost among the hundreds of other DocTypes a System Manager may see
+# (Ch.17 FB-10). A name only appears if the user may actually create it.
+PINNED_TARGETS = ("Lead", "Contact", "Customer")
+
+
 @frappe.whitelist()
 def get_doctype_list() -> list[str]:
     """
@@ -823,7 +829,8 @@ def get_doctype_list() -> list[str]:
     could not be pointed at Lead or Contact. A form writes records, so the test
     is the user's permission to create records of that DocType. Restricted
     targets (User, Role, ...), Single DocTypes and child tables are left out,
-    since a form can never use them.
+    since a form can never use them. Lead, Contact and Customer, when offered
+    at all, are always first.
     """
     from forms_pro.services.publishing.restrictions import RESTRICTED_TARGETS
 
@@ -883,6 +890,8 @@ def get_doctype_list() -> list[str]:
     for name in sorted(usable - RESTRICTED_TARGETS):
         if name in shared or frappe.has_permission(name, "create"):
             allowed.append(name)
+    pinned = [name for name in PINNED_TARGETS if name in allowed]
+    allowed = pinned + [name for name in allowed if name not in PINNED_TARGETS]
     frappe.cache().set_value(cache_key, allowed, expires_in_sec=600)
     return allowed
 

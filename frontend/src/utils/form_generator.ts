@@ -60,6 +60,26 @@ export const checkFormNameAvailable = async (
   return check.data;
 };
 
+/**
+ * The target DocType to pre-fill in the "Build a form" dialog (Ch.17 FB-10).
+ *
+ * Leaving the field alone used to create a new DocType by accident, which is
+ * exactly what the client complained about. Lead, else Contact, is picked
+ * once the author's own DocType list has arrived -- but never over a target
+ * the author already chose (or deliberately cleared back to "a list of its
+ * own"), and never one the author may not actually create.
+ */
+export const PREFERRED_TARGETS = ["Lead", "Contact"] as const;
+
+export function pickDefaultTarget(
+  options: string[],
+  current: string | null,
+  alreadyDefaulted: boolean
+): string | null {
+  if (current || alreadyDefaulted) return current;
+  return PREFERRED_TARGETS.find((name) => options.includes(name)) ?? null;
+}
+
 export const validateFormRoute = async (
   curr_form_id: string,
   route: string
