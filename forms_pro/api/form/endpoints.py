@@ -50,9 +50,7 @@ def get_form_by_route(route: str) -> dict:
         frappe.throw(_("Form not found"), frappe.DoesNotExistError)
 
     # An unpublished or archived form is not there as far as a visitor is
-    # concerned. This used to serve it anyway -- the page loaded and could be
-    # filled in, and only the submit was refused -- so "Open live form" on a
-    # draft, or an old link to a withdrawn form, looked like a working form.
+    # concerned, so a draft or a withdrawn form never loads as a working form.
     # Answering exactly as for a route that never existed also avoids telling
     # anyone the form is there at all.
     is_published, status = frappe.db.get_value("Form", form_id, ["is_published", "status"])
@@ -200,10 +198,8 @@ def get_form(form_id: str) -> dict:
     """
     The whole form, for people allowed to read it.
 
-    This used to be open to guests, so anyone could ask for any form by id --
-    including an unpublished draft -- and get every field, mapping, owner, team
-    and setting. Visitors now go through `get_form_by_route`, which serves only
-    what the published form needs.
+    Guests cannot call this. Visitors use `get_form_by_route`, which serves
+    only what the published form needs, never a draft, owner, team or mapping.
     """
     return _form_payload(form_id)
 
@@ -428,10 +424,8 @@ def toggle_form_published(form_id: str, is_published: bool | None = None) -> dic
     form.status = "Published" if form.is_published else "Draft"
     form.save(ignore_permissions=True)
 
-    # Publishing from the overview used to flip the flag and nothing else. A
-    # form that had never been published through the builder then had no
-    # version at all, so visitors were served the live draft, and the builder
-    # reported "Publish changes" for a form that was already up. Republishing
+    # Publishing from the overview also makes a published version, so visitors
+    # never get the live draft and the builder shows the form as up. Republishing
     # an existing version keeps it, the same as the builder's own unpublish
     # and publish do.
     if form.is_published and not form.active_version:
@@ -619,12 +613,9 @@ def get_link_field_options(
     """
     The choices behind a Link field.
 
-    The DocType comes from the browser, so this used to be an open door: the
-    endpoint allows guests and `frappe.get_all` does not check permissions, so
-    anyone could ask for `User` and read every account on the site. Two things
-    close it -- a guest may only list a DocType that a published, guest-facing
-    form actually links to, and a signed-in user goes through `get_list`, which
-    applies that user's own read permissions.
+    The DocType comes from the browser. A guest may only list a DocType that a
+    published, guest-facing form links to. A signed-in user goes through
+    `get_list`, which applies that user's own read permissions.
     """
     if not doctype or not frappe.db.exists("DocType", doctype):
         return []
@@ -823,11 +814,8 @@ def get_doctype_list() -> list[str]:
     """
     The DocTypes this user may point a form at (Lead, Contact, Customer, ...).
 
-    The list used to be read with the user's permission on the DocType
-    DocType, which only System Managers have. Anyone else saw an empty list or
-    just the DocTypes shared with them (their own generated ones), so a form
-    could not be pointed at Lead or Contact. A form writes records, so the test
-    is the user's permission to create records of that DocType. Restricted
+    A form writes records, so a DocType is listed when the user may create
+    records of it. Permission on the DocType DocType itself is not needed. Restricted
     targets (User, Role, ...), Single DocTypes and child tables are left out,
     since a form can never use them. Lead, Contact and Customer, when offered
     at all, are always first.
@@ -874,9 +862,8 @@ def get_doctype_fields(doctype: str = "") -> list:
 
     Guests reach this because a Table field on a public form draws its columns
     from the child DocType's own schema -- that is what makes linking an
-    existing table work without any per-form configuration. They get *only*
-    those child tables: the endpoint used to hand anyone the full schema of any
-    DocType on the site, `User` and `Salary Slip` included.
+    existing table work without any per-form configuration. They get only
+    those child tables, never the schema of other DocTypes such as `User`.
     """
     if not doctype or not frappe.db.exists("DocType", doctype):
         return []

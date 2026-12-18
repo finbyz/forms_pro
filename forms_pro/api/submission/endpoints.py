@@ -15,7 +15,7 @@ from forms_pro.forms_pro.doctype.form.form import Form
 from forms_pro.forms_pro.doctype.form_field.form_field import _DISPLAY_ONLY_FIELDTYPES
 from forms_pro.utils.form_generator import SubmissionStatus
 from forms_pro.utils.permissions import require_answer_access, require_permission
-from forms_pro.api.v1.public.security import check_rate_limit, verify_captcha
+from forms_pro.api.v1.public.security import SubmissionRefused, check_rate_limit, verify_captcha
 from forms_pro.services.submissions import listing
 
 from .schema import UserSubmissionResponse
@@ -581,6 +581,9 @@ def submit_form_response(
         result = processor.process()
 
         return result["submission_id"]
+    except SubmissionRefused:
+        # The CAPTCHA or the rate limit said no: an expected 403, not a failure to log.
+        raise
     except frappe.LinkValidationError as exc:
         # A subclass of ValidationError, so it has to be caught first. Its own
         # wording names the DocType and the missing id, which means nothing to
@@ -593,11 +596,9 @@ def submit_form_response(
         _rethrow_for_the_visitor(exc, form_id)
 
 
-#: Failures that come from the database or from the target DocType's own rules
-#: rather than from anything the visitor can see. Each used to travel to the
-#: browser as a 500 carrying only a class name -- "OperationalError" -- which
-#: told the person filling the form nothing and left no Error Log entry when
-#: the database itself was the thing that failed.
+#: MariaDB error codes for a lock timeout, a deadlock, a lost connection or too
+#: many connections. The visitor is asked to submit again, and the failure is
+#: logged.
 _RETRYABLE_DB_ERRORS = ("1205", "1213", "2006", "2013", "1040")
 
 
@@ -783,10 +784,8 @@ def _list_submissions(
     """
     Read a form's submissions from FP Form Submission.
 
-    These listings used to query the target DocType for `fp_submission_status`,
-    which raises OperationalError whenever that legacy custom field is absent
-    (a form pointed at Contact, or at a generated placeholder DocType) and,
-    worse, returned every record of that DocType instead of this form's.
+    Only this form's submissions are returned. The target DocType is not
+    queried, so a target without the `fp_submission_status` field works too.
     """
     filters: dict = {"form": form_id}
     if owner:

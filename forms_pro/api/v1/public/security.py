@@ -12,12 +12,22 @@ from forms_pro.services.security import captcha as captcha_service
 RATE_LIMIT_PER_MINUTE = 10
 
 
+class SubmissionRefused(frappe.PermissionError):
+    """A public submission refused by the CAPTCHA or the rate limit.
+
+    This is an expected 403, not a fault, so Frappe writes no Error Log for it.
+    The CAPTCHA service logs a configuration problem itself, once an hour.
+    """
+
+    skip_error_log = True
+
+
 def verify_captcha(token: str | None, action: str = "submit", form_captcha: int | None = None):
     """
     Verify a submission's CAPTCHA token.
 
     Returns the score when verification passes, or None when CAPTCHA is turned
-    off. Throws PermissionError otherwise.
+    off. Throws SubmissionRefused (a PermissionError) otherwise.
     """
     if not captcha_service.is_enabled(form_captcha):
         return None
@@ -25,7 +35,7 @@ def verify_captcha(token: str | None, action: str = "submit", form_captcha: int 
     try:
         return captcha_service.verify(token, action=action)
     except captcha_service.CaptchaError as exc:
-        frappe.throw(_(str(exc)), exc=frappe.PermissionError)
+        frappe.throw(_(str(exc)), exc=SubmissionRefused)
 
 
 def check_rate_limit(route: str):
@@ -36,5 +46,5 @@ def check_rate_limit(route: str):
     if not check(f"submit:{route}:{ip}", max_requests=RATE_LIMIT_PER_MINUTE, window_seconds=60):
         frappe.throw(
             _("Too many requests. Please try again later."),
-            exc=frappe.PermissionError,
+            exc=SubmissionRefused,
         )

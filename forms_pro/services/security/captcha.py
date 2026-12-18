@@ -16,8 +16,10 @@ DEFAULT_THRESHOLD = 0.5
 
 
 def get_settings():
-    """Forms Pro Settings. Frappe already caches Singles, so don't re-cache it
-    here - the previous version cached the document (secret included) in Redis."""
+    """Forms Pro Settings, from Frappe's own cache of Single DocTypes.
+
+    No second cache is kept here, so the secret is never copied into Redis.
+    """
     return frappe.get_cached_doc("Forms Pro Settings")
 
 
@@ -35,9 +37,7 @@ def get_site_key() -> str | None:
 
 def get_secret_key() -> str | None:
     """
-    The secret must be read with get_password(). Reading it off as_dict() (as
-    this module used to) returns the encrypted value, so verification against
-    Google could never succeed.
+    The decrypted reCAPTCHA secret, read with get_password(), or None.
 
     A stored secret that cannot be decrypted (site restored under another
     encryption key) is a setup problem, not the visitor's. get_password(...,
@@ -88,8 +88,7 @@ def verify(token: str | None, action: str = "submit") -> float:
     """
     secret = get_secret_key()
     if not secret:
-        # Fail closed. This used to return True, which meant a form with CAPTCHA
-        # switched on but no keys silently accepted everything.
+        # Fail closed: a form with CAPTCHA switched on but no keys accepts nothing.
         cache_key = "forms_pro:captcha_missing_key_logged"
         if not frappe.flags.forms_pro_captcha_undecryptable and not frappe.cache.get_value(cache_key):
             frappe.cache.set_value(cache_key, 1, expires_in_sec=3600)
