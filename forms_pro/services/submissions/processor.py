@@ -48,6 +48,32 @@ def _is_blank_choice(value: Any) -> bool:
     return value in (None, [], ())
 
 
+def _utm_link_value(link_doctype: str, value: str) -> str | None:
+    """The UTM Source, Medium or Campaign to link for a value from the visitor's URL.
+
+    Plain names ("google", "bipv-2026", "solarcolor.ch") are used as they are.
+    Other values ("Stammtisch/2026", "mail:news") are cleaned to a plain name.
+    A signed-in user's value becomes a new record when none exists, and a
+    parallel submission that creates the same record is no error. A Guest's
+    value is linked only to a record that exists, so anonymous traffic cannot
+    fill the UTM lists. The submission keeps the raw value in every case.
+    """
+    if frappe.db.exists(link_doctype, value):
+        return value
+    if not _UTM_VALUE.fullmatch(value):
+        value = re.sub(r"[^\w .\-]+", "-", value).strip(" .-")[:100]
+        if not value or not _UTM_VALUE.fullmatch(value):
+            return None
+        if frappe.db.exists(link_doctype, value):
+            return value
+    if frappe.session.user == "Guest":
+        return None
+    frappe.get_doc({"doctype": link_doctype, "name": value}).insert(
+        ignore_permissions=True, ignore_if_duplicate=True
+    )
+    return value
+
+
 PROTECTED_STATUSES = {
     "Lead": ("Converted", "Do Not Contact", "Lost Quotation"),
 }
@@ -80,6 +106,7 @@ class SubmissionProcessor:
         self.runtime = frappe.parse_json(runtime_json or "{}")
         self.record_strategy = self.runtime.get("record_strategy") or self.form_doc.record_strategy or "Create New"
         self.warnings = []
+        self.mapped_targets: set[str] = set()
 
     def process(self) -> dict[str, Any]:
         submission = self._create_submission_record()
@@ -461,9 +488,9 @@ class SubmissionProcessor:
     def _visitor_email(self, target_doc: Any = None, match_value: Any = None) -> str | None:
         """The visitor's e-mail address, for the Contact and the opt-ins.
 
-        Not simply the match value: a form for another DocType may match on
-        nothing (Create New) or on a phone number, which used to drop the
-        opt-ins or pass a phone number as the address.
+        The target's e-mail, then the first Email answer, then the match value.
+        Only a valid address is returned, since a form may match on nothing
+        (Create New) or on a phone number.
         """
         candidates = (
             getattr(target_doc, "email_id", None),
@@ -512,20 +539,9 @@ class SubmissionProcessor:
             if df.fieldtype == "Link":
                 if df.options != link_doctype or not frappe.db.exists("DocType", link_doctype):
                     continue
-                if not frappe.db.exists(link_doctype, value):
-                    # The value comes from the visitor's URL: only plain names
-                    # ("google", "bipv-2026", "solarcolor.ch") become new records,
-                    # and a parallel submission creating the same one is no error.
-                    # Anything else ("Stammtisch/2026", "mail:news") is cleaned up
-                    # rather than dropped, so Source and Campaign are not left empty.
-                    if not _UTM_VALUE.fullmatch(value):
-                        value = re.sub(r"[^\w .\-]+", "-", value).strip(" .-")[:100]
-                        if not value or not _UTM_VALUE.fullmatch(value):
-                            continue
-                    if not frappe.db.exists(link_doctype, value):
-                        frappe.get_doc({"doctype": link_doctype, "name": value}).insert(
-                            ignore_permissions=True, ignore_if_duplicate=True
-                        )
+                value = _utm_link_value(link_doctype, value)
+                if not value:
+                    continue
             target_doc.set(fieldname, value)
         if meta.has_field("utm_content") and not target_doc.get("utm_content") and metadata.get("utm_content"):
             target_doc.set("utm_content", str(metadata["utm_content"])[:140])
@@ -534,7 +550,7 @@ class SubmissionProcessor:
         # A language the form sets itself -- a hidden field with a fixed value
         # ("de" on the German form), or an answer -- is the author's choice and
         # stays; the page language only fills a record the form left blank (FB-14).
-        form_sets_language = "language" in (getattr(self, "mapped_targets", None) or set())
+        form_sets_language = "language" in self.mapped_targets
         language = self._language()
         if (
             language

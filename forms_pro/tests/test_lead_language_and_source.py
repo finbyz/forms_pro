@@ -92,3 +92,26 @@ class TestLeadLanguageAndSource(IntegrationTestCase):
             )
         self.assertEqual(lead.utm_source, "zz mail-news")
         self.assertEqual(lead.utm_campaign, "ZZ Stammtisch-2026")
+
+    def test_guest_utm_value_links_only_an_existing_record(self):
+        form = self._lead_form(hidden_language=None)
+        known = f"zz-known-{frappe.generate_hash(length=8)}"
+        unknown = f"zz-unknown-{frappe.generate_hash(length=8)}"
+        self.addCleanup(frappe.db.delete, "UTM Source", {"name": ("in", (known, unknown))})
+        with patch.object(frappe.db, "commit"):
+            # A signed-in submission creates the record the guest then links to.
+            self._submit(form, {"utm_source": known})
+            self.email = f"forms-pro-{frappe.generate_hash(length=12)}@example.com"
+            frappe.set_user("Guest")
+            try:
+                known_submission = self._submit(form, {"utm_source": known})
+                self.email = f"forms-pro-{frappe.generate_hash(length=12)}@example.com"
+                unknown_submission = self._submit(form, {"utm_source": unknown})
+            finally:
+                frappe.set_user("Administrator")
+            self.assertEqual(self._lead(known_submission).utm_source, known)
+            self.assertFalse(frappe.db.exists("UTM Source", unknown))
+            self.assertFalse(self._lead(unknown_submission).utm_source)
+            # The raw value is kept on the submission.
+            raw = frappe.db.get_value("FP Form Submission", unknown_submission, "utm_source")
+            self.assertEqual(raw, unknown)
