@@ -38,19 +38,33 @@ def get_secret_key() -> str | None:
     The secret must be read with get_password(). Reading it off as_dict() (as
     this module used to) returns the encrypted value, so verification against
     Google could never succeed.
+
+    A stored secret that cannot be decrypted (site restored under another
+    encryption key) is a setup problem, not the visitor's. get_password(...,
+    raise_exception=False) returns None for it, but Frappe has already queued
+    "Failed to decrypt key ... check site_config.json" for the response. That
+    note is dropped here, the check fails closed and the log says why.
     """
+    messages = len(frappe.local.message_log)
     try:
-        return get_settings().get_password("recaptcha_secret_key", raise_exception=False)
+        secret = get_settings().get_password("recaptcha_secret_key", raise_exception=False)
+        if secret or len(frappe.local.message_log) == messages:
+            return secret or None
     except Exception:
-        # A secret that cannot be decrypted (site restored under another
-        # encryption key) is a setup problem. It used to reach the visitor as
-        # "Failed to decrypt key ... check site_config.json". Treat it as no
-        # secret: the check fails closed and the log says why.
-        cache_key = "forms_pro:captcha_undecryptable_logged"
-        if not frappe.cache.get_value(cache_key):
-            frappe.cache.set_value(cache_key, 1, expires_in_sec=3600)
-            frappe.log_error(title="Forms Pro CAPTCHA", defer_insert=True)
-        return None
+        pass  # a read that raises outright is the same setup problem
+
+    del frappe.local.message_log[messages:]
+    frappe.flags.forms_pro_captcha_undecryptable = True
+    cache_key = "forms_pro:captcha_undecryptable_logged"
+    if not frappe.cache.get_value(cache_key):
+        frappe.cache.set_value(cache_key, 1, expires_in_sec=3600)
+        frappe.log_error(
+            title="Forms Pro CAPTCHA",
+            message="The reCAPTCHA secret key in Forms Pro Settings cannot be decrypted with this "
+            "site's encryption key. Enter the secret key again.",
+            defer_insert=True,
+        )
+    return None
 
 
 def get_threshold() -> float:
@@ -77,7 +91,7 @@ def verify(token: str | None, action: str = "submit") -> float:
         # Fail closed. This used to return True, which meant a form with CAPTCHA
         # switched on but no keys silently accepted everything.
         cache_key = "forms_pro:captcha_missing_key_logged"
-        if not frappe.cache.get_value(cache_key):
+        if not frappe.flags.forms_pro_captcha_undecryptable and not frappe.cache.get_value(cache_key):
             frappe.cache.set_value(cache_key, 1, expires_in_sec=3600)
             frappe.log_error(
                 "CAPTCHA is required but no secret key is configured in Forms Pro Settings.",

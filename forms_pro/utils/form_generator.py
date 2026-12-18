@@ -209,6 +209,11 @@ def doctype_name_for(form_name: str) -> str:
     return candidate
 
 
+# How often a create steps to the next numbered DocType name when a parallel create of
+# the same title took it first.
+_NAME_ATTEMPTS = 10
+
+
 PAGE_CHOICES = ("single", "multi")
 
 
@@ -232,8 +237,16 @@ class FormGenerator:
             self.doctype = frappe.get_doc("DocType", target_doctype)
 
     def generate(self) -> None:
+        created_doctype = not self.doctype
         self._initialize_doctype()
-        self._initialize_form_document()
+        try:
+            self._initialize_form_document()
+        except Exception:
+            # Creating the DocType committed its table, so a rollback would leave it behind
+            # with no Form pointing at it.
+            if created_doctype:
+                self._drop_doctype()
+            raise
         frappe.clear_document_cache("DocType", self.doctype.name)
 
     def _initialize_doctype(self) -> None:
@@ -279,11 +292,7 @@ class FormGenerator:
         # Add fields
         placeholder_doctype.append("fields", {"fieldtype": "Section Break"})
 
-        try:
-            placeholder_doctype.insert(ignore_permissions=True)
-        except frappe.DuplicateEntryError:
-            placeholder_doctype.name = doctype_name_for(self.form_name)
-            placeholder_doctype.insert(ignore_permissions=True)
+        self._insert_with_free_name(placeholder_doctype)
 
         add_docshare(
             "DocType",
@@ -298,6 +307,35 @@ class FormGenerator:
         )
 
         self.doctype = placeholder_doctype
+
+    @staticmethod
+    def _insert_with_free_name(doctype_doc) -> None:
+        """
+        Insert the new DocType, taking the next numbered name when a parallel create got there first.
+
+        `doctype_name_for` cannot see a DocType another request committed after this transaction
+        started (it reads this transaction's snapshot), so asking it again gives the same name.
+        The unique key on the name does see it, so step to "<name> 2", "<name> 3", and let the
+        insert decide.
+        """
+        base = doctype_doc.name
+        for attempt in range(_NAME_ATTEMPTS):
+            messages = len(frappe.local.message_log)
+            try:
+                doctype_doc.insert(ignore_permissions=True)
+                return
+            except frappe.DuplicateEntryError:
+                # drop the "DocType ... already exists" note the failed insert queued for the user
+                del frappe.local.message_log[messages:]
+                doctype_doc.name = f"{base} {attempt + 2}"
+        frappe.throw(_("Could not find a free name for this form. Please try again."))
+
+    def _drop_doctype(self) -> None:
+        name = self.doctype.name
+        try:
+            frappe.delete_doc("DocType", name, force=True, ignore_permissions=True)
+        except Exception:
+            frappe.log_error(title=f"Forms Pro: could not remove DocType {name} of a failed form")
 
     def _initialize_form_document(self) -> None:
         form_document = frappe.new_doc("Form")

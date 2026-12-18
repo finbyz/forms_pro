@@ -128,17 +128,27 @@ class Form(Document):
         self.is_published = False
         if not self.title:
             self.title = "Untitled Form"
-        self.route = self.generate_initial_route()
+        if not self.flags.keep_route:
+            self.route = self.generate_initial_route()
 
     def insert(self, *args, **kwargs):
+        # generate_initial_route checks routes against this transaction's snapshot, so a Form that a
+        # parallel create of the same title has just committed is invisible to it and asking again
+        # gives the same route. The unique key on the route does see it: step to "-2", "-3", ...
         max_attempts = 5
+        base = None
         for attempt in range(max_attempts):
+            messages = len(frappe.local.message_log)
             try:
                 return super().insert(*args, **kwargs)
-            except frappe.UniqueValidationError:
-                if attempt >= max_attempts - 1:
+            except frappe.UniqueValidationError as e:
+                if attempt >= max_attempts - 1 or "'route'" not in str(e.args[-1]):
                     raise
-                self.route = self.generate_initial_route()
+                # drop the "Route must be unique" note the failed insert queued for the user
+                del frappe.local.message_log[messages:]
+                base = base or self.route
+                self.route = f"{base}-{attempt + 2}"
+                self.flags.keep_route = True
 
     # DocTypes generated for a form live in this module; everything else
     # (Contact, Lead, ...) belongs to the app and must never be rewritten here.
