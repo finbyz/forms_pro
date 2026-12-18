@@ -51,7 +51,7 @@
                             A new list that only this form uses. Search to pick Lead, Contact or another DocType instead.
                         </template>
                         <template v-else>
-                            Each answer creates or updates a {{ targetLabel }} record. Map the fields in the builder.
+                            Each answer creates or updates a {{ selectedTarget }} record. Map the fields in the builder.
                         </template>
                     </p>
                 </div>
@@ -156,7 +156,6 @@ const doctypesList = createResource({
 const targetOptions = computed(() =>
     ((doctypesList.data as string[] | undefined) || []).map((name) => ({ label: name, value: name }))
 );
-const targetLabel = computed(() => selectedTarget.value);
 
 const foldersList = createResource({
     url: "forms_pro.api.form.get_link_field_options",
