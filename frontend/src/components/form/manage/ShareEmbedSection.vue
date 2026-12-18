@@ -27,6 +27,7 @@ const isPublished = computed(() =>
 const embedHeight = ref("650");
 const embedWidth = ref("100%");
 const embedBorder = ref(true);
+const embedLang = ref("");
 
 const publicBase = usePublicFormBase();
 const fullPublicUrl = computed(() => {
@@ -67,6 +68,7 @@ const embedCode = computed(() => {
         `  data-route="${route}"`,
         `  data-base="${origin}"`,
         `  data-width="${withUnit(width)}"`,
+        ...(embedLang.value ? [`  data-lang="${embedLang.value}"`] : []),
         height ? `  data-height="${withUnit(height)}"` : "  <!-- height omitted: grows to fit -->",
         `></` + `script>`,
     ].join("\n");
@@ -188,6 +190,19 @@ function handleCopyEmbed() {
                         v-model="embedWidth"
                         placeholder="100%"
                     />
+                </div>
+                <div>
+                    <label class="block text-ink-gray-6 font-medium mb-1">Language</label>
+                    <select
+                        v-model="embedLang"
+                        class="w-full h-7 px-2 text-xs rounded border border-outline-gray-2 bg-surface-white"
+                    >
+                        <option value="">Auto (page)</option>
+                        <option value="de">DE</option>
+                        <option value="fr">FR</option>
+                        <option value="it">IT</option>
+                        <option value="en">EN</option>
+                    </select>
                 </div>
                 <div class="flex flex-col justify-end">
                     <label class="flex items-center gap-2 cursor-pointer text-ink-gray-7 py-2">

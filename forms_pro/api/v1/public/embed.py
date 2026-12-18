@@ -34,18 +34,38 @@ EMBED_JS = """(function() {
   if (document.referrer) {
     params.set('referrer', document.referrer);
   }
+  // First-touch UTM/gclid memory across page navigations in the same tab.
+  var utmKey = 'forms_pro_first_touch';
+  var storedUtms = {};
+  try {
+    storedUtms = JSON.parse(sessionStorage.getItem(utmKey) || '{}') || {};
+  } catch (e) {}
   if (window.location && window.location.search) {
     new URLSearchParams(window.location.search).forEach(function(value, key) {
       var lower = key.toLowerCase();
-      if (lower.indexOf('utm_') === 0 || lower === 'gclid' || lower === 'lang') {
+      if (lower.indexOf('utm_') === 0 || lower === 'gclid') {
+        if (!storedUtms[lower]) storedUtms[lower] = value;
+        params.set(lower, value);
+      } else if (lower === 'lang') {
         params.set(lower, value);
       }
     });
   }
-  // FB-22: the form follows the website's language (data-lang, else <html lang>).
-  var lang = me.getAttribute('data-lang') || (document.documentElement && document.documentElement.lang) || '';
-  if (lang && !params.has('lang')) {
-    params.set('lang', lang.slice(0, 2).toLowerCase());
+  try {
+    if (Object.keys(storedUtms).length) {
+      sessionStorage.setItem(utmKey, JSON.stringify(storedUtms));
+      Object.keys(storedUtms).forEach(function(k) {
+        if (!params.has(k)) params.set(k, storedUtms[k]);
+      });
+    }
+  } catch (e) {}
+  // FB-22: data-lang wins when explicitly set; else URL ?lang=, else <html lang>.
+  var attrLang = me.getAttribute('data-lang');
+  var docLang = (document.documentElement && document.documentElement.lang) || '';
+  if (attrLang) {
+    params.set('lang', attrLang.slice(0, 2).toLowerCase());
+  } else if (docLang && !params.has('lang')) {
+    params.set('lang', docLang.slice(0, 2).toLowerCase());
   }
 
   var encodedRoute = route.split('/').map(encodeURIComponent).join('/');

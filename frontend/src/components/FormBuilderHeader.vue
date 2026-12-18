@@ -249,13 +249,29 @@ async function onDeleteForm() {
  * Settings > Languages).
  */
 const editLanguages = computed(() => formLanguages(editFormStore.formData as any));
-const languageOptions = computed(() =>
-    editLanguages.value.map((code, index) => ({
-        label: `${code.toUpperCase()}${index === 0 ? " (form)" : ""}`,
-        title: LANGUAGE_NAMES[code],
-        value: index === 0 ? "" : code,
-    }))
-);
+const SWITCH_LANGUAGES = ["de", "fr", "it", "en"] as const;
+
+function isLanguageActive(code: string): boolean {
+    const primary = editLanguages.value[0] || "en";
+    const current = editFormStore.editLanguage || primary;
+    return current === code;
+}
+
+function selectEditorLanguage(code: string) {
+    const primary = editLanguages.value[0] || "en";
+    if (code === primary) {
+        editFormStore.editLanguage = "";
+        return;
+    }
+    const fd = editFormStore.formData as any;
+    if (!editLanguages.value.includes(code)) {
+        const list = Array.isArray(fd.languages) ? fd.languages : [];
+        if (!list.some((r: any) => (typeof r === "string" ? r : r?.language) === code)) {
+            fd.languages = [...list, { language: code }];
+        }
+    }
+    editFormStore.editLanguage = code;
+}
 
 // Unpublish lives here rather than in the header: it is rare and destructive,
 // and sitting next to Publish it was mostly a chance to hit the wrong one.
@@ -377,18 +393,28 @@ const moreDropdownOptions = computed(() => [
                     class="text-xs font-medium px-2 py-0.5 rounded bg-surface-amber-2 text-ink-amber-8"
                     data-testid="archived-badge"
                 >Archived</span>
-                <select
-                    v-if="languageOptions.length > 1"
-                    v-model="editFormStore.editLanguage"
-                    class="h-8 py-0 pl-2 pr-7 text-sm leading-tight rounded border border-outline-gray-2 bg-surface-white"
+                <div
+                    class="inline-flex items-center rounded border border-outline-gray-2 bg-surface-gray-1 p-0.5"
+                    role="group"
                     aria-label="Language being edited"
-                    title="Language being edited"
                     data-testid="editor-language"
                 >
-                    <option v-for="opt in languageOptions" :key="opt.value" :value="opt.value" :title="opt.title">
-                        {{ opt.label }}
-                    </option>
-                </select>
+                    <button
+                        v-for="code in SWITCH_LANGUAGES"
+                        :key="code"
+                        type="button"
+                        :title="LANGUAGE_NAMES[code] || code.toUpperCase()"
+                        class="px-2 py-0.5 text-xs font-medium rounded transition-colors"
+                        :class="
+                            isLanguageActive(code)
+                                ? 'bg-surface-white text-ink-gray-9 shadow-sm'
+                                : 'text-ink-gray-5 hover:text-ink-gray-8'
+                        "
+                        @click="selectEditorLanguage(code)"
+                    >
+                        {{ code.toUpperCase() }}
+                    </button>
+                </div>
                 <Tooltip text="Preview" placement="bottom">
                     <Button variant="ghost" size="sm" icon="play" @click="showPreview = true" />
                 </Tooltip>

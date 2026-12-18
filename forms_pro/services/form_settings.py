@@ -44,7 +44,7 @@ def validate_public_form_url(value):
                 "https://forms.example.com"
             )
         )
-    if parsed.scheme.lower() != "https" and parsed.hostname not in ("localhost", "127.0.0.1"):
+    if parsed.scheme.lower() != "https" and (parsed.hostname or "").lower() not in _LOCAL_EMBED_HOSTS:
         frappe.throw(_("Public Form Address must start with https://."))
     return f"{parsed.scheme.lower()}://{parsed.netloc.lower()}"
 

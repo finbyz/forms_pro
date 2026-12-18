@@ -47,9 +47,9 @@ def get_secret_key() -> str | None:
         # "Failed to decrypt key ... check site_config.json". Treat it as no
         # secret: the check fails closed and the log says why.
         cache_key = "forms_pro:captcha_undecryptable_logged"
-        if not frappe.cache().get_value(cache_key):
-            frappe.cache().set_value(cache_key, 1, expires_in_sec=3600)
-            frappe.log_error("The reCAPTCHA secret could not be decrypted.", "Forms Pro CAPTCHA")
+        if not frappe.cache.get_value(cache_key):
+            frappe.cache.set_value(cache_key, 1, expires_in_sec=3600)
+            frappe.log_error(title="Forms Pro CAPTCHA", defer_insert=True)
         return None
 
 
@@ -77,11 +77,12 @@ def verify(token: str | None, action: str = "submit") -> float:
         # Fail closed. This used to return True, which meant a form with CAPTCHA
         # switched on but no keys silently accepted everything.
         cache_key = "forms_pro:captcha_missing_key_logged"
-        if not frappe.cache().get_value(cache_key):
-            frappe.cache().set_value(cache_key, 1, expires_in_sec=3600)
+        if not frappe.cache.get_value(cache_key):
+            frappe.cache.set_value(cache_key, 1, expires_in_sec=3600)
             frappe.log_error(
                 "CAPTCHA is required but no secret key is configured in Forms Pro Settings.",
                 "Forms Pro CAPTCHA",
+                defer_insert=True,
             )
         raise CaptchaError("CAPTCHA is not configured correctly.")
 

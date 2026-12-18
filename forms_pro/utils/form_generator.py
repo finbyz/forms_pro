@@ -209,18 +209,6 @@ def doctype_name_for(form_name: str) -> str:
     return candidate
 
 
-@frappe.whitelist()
-def check_form_name_available(form_name: str) -> dict:
-    """
-    Used by the create dialog to validate before submitting.
-
-    Any name is fine now: `doctype_name` is what the form's own DocType will be
-    called, which can differ from the title when the title has odd characters.
-    """
-    name = normalize_form_name(form_name)
-    return {"name": name, "available": True, "doctype_name": doctype_name_for(name)}
-
-
 PAGE_CHOICES = ("single", "multi")
 
 
@@ -291,7 +279,11 @@ class FormGenerator:
         # Add fields
         placeholder_doctype.append("fields", {"fieldtype": "Section Break"})
 
-        placeholder_doctype.insert(ignore_permissions=True)
+        try:
+            placeholder_doctype.insert(ignore_permissions=True)
+        except frappe.DuplicateEntryError:
+            placeholder_doctype.name = doctype_name_for(self.form_name)
+            placeholder_doctype.insert(ignore_permissions=True)
 
         add_docshare(
             "DocType",
@@ -324,6 +316,7 @@ class FormGenerator:
         if self.pages == "multi":
             # A leading Page Break only names the first step; the second one
             # starts step two. Both are empty, ready for fields.
+            # section_1 and section_2 are reserved for these starter steps.
             for index in (1, 2):
                 form_document.append(
                     "fields",

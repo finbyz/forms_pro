@@ -834,66 +834,37 @@ def get_doctype_list() -> list[str]:
     """
     from forms_pro.services.publishing.restrictions import RESTRICTED_TARGETS
 
-    # Checking create permission for every DocType loads each one's meta, which
-    # takes several seconds the first time. A permission change shows up within
-    # ten minutes.
-    cache_key = f"forms_pro:target_doctypes:{frappe.session.user}"
-    if (cached := frappe.cache().get_value(cache_key)) is not None:
-        return cached
+    user = frappe.get_user()
+    if not user.can_create:
+        user.build_permissions()
+    candidates = set(user.can_create or [])
+    # DocTypes shared with the user, such as the ones their own forms generated.
+    shared = set(
+        frappe.get_all(
+            "DocShare",
+            filters={"user": frappe.session.user, "share_doctype": "DocType", "read": 1},
+            pluck="share_name",
+            limit=0,
+            ignore_permissions=True,
+        )
+    )
+    candidates.update(shared)
 
-    roles = frappe.get_roles()
-    candidates: set[str] = set()
-    shared: set[str] = set()
-    if "System Manager" in roles:
-        candidates.update(
+    usable = (
+        set(
             frappe.get_all(
                 "DocType",
-                filters={"istable": 0, "issingle": 0, "is_virtual": 0},
+                filters={"name": ("in", list(candidates)), "istable": 0, "issingle": 0, "is_virtual": 0},
                 pluck="name",
-                limit_page_length=0,
+                limit=0,
             )
         )
-    else:
-        # One query on the permission rules instead of a check per DocType.
-        for rule_doctype in ("DocPerm", "Custom DocPerm"):
-            candidates.update(
-                frappe.get_all(
-                    rule_doctype,
-                    filters={"role": ("in", roles), "permlevel": 0, "create": 1},
-                    pluck="parent",
-                    limit_page_length=0,
-                    ignore_permissions=True,
-                )
-            )
-        # DocTypes shared with the user, such as the ones their own forms generated.
-        shared.update(
-            frappe.get_all(
-                "DocShare",
-                filters={"user": frappe.session.user, "share_doctype": "DocType", "read": 1},
-                pluck="share_name",
-                limit_page_length=0,
-                ignore_permissions=True,
-            )
-        )
-        candidates.update(shared)
-
-    allowed: list[str] = []
-    usable = {
-        row.name
-        for row in frappe.get_all(
-            "DocType",
-            filters={"name": ("in", list(candidates)), "istable": 0, "issingle": 0, "is_virtual": 0},
-            fields=["name"],
-            limit_page_length=0,
-        )
-    } if candidates else set()
-    for name in sorted(usable - RESTRICTED_TARGETS):
-        if name in shared or frappe.has_permission(name, "create"):
-            allowed.append(name)
+        if candidates
+        else set()
+    )
+    allowed = sorted(usable - RESTRICTED_TARGETS)
     pinned = [name for name in PINNED_TARGETS if name in allowed]
-    allowed = pinned + [name for name in allowed if name not in PINNED_TARGETS]
-    frappe.cache().set_value(cache_key, allowed, expires_in_sec=600)
-    return allowed
+    return pinned + [name for name in allowed if name not in PINNED_TARGETS]
 
 
 @frappe.whitelist(allow_guest=True)  # nosemgrep: frappe-semgrep-rules.rules.security.guest-whitelisted-method

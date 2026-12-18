@@ -19,6 +19,9 @@ function load() {
         onSuccess(url: string) {
             configured.value = (url || "").replace(/\/+$/, "");
         },
+        onError() {
+            requested = false;
+        },
     });
 }
 

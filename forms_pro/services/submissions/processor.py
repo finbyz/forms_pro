@@ -534,9 +534,7 @@ class SubmissionProcessor:
         # A language the form sets itself -- a hidden field with a fixed value
         # ("de" on the German form), or an answer -- is the author's choice and
         # stays; the page language only fills a record the form left blank (FB-14).
-        form_sets_language = "language" in (
-            getattr(self, "mapped_targets", None) or set()
-        ) or "language" in (getattr(self, "fixed_targets", None) or set())
+        form_sets_language = "language" in (getattr(self, "mapped_targets", None) or set())
         language = self._language()
         if (
             language
@@ -552,10 +550,10 @@ class SubmissionProcessor:
             return None
         if getattr(self, "contact_values", None) is None:
             self.contact_values, self.contact_rules = {}, {}
-        # The Contact speaks the language the form set on the Lead, if it set one.
-        language = self._language()
-        if "language" in (getattr(self, "mapped_targets", None) or set()):
-            language = target_doc.get("language") or language
+        # The Contact speaks the language on the Lead (whether set by the form
+        # or the page), falling back to the page language.
+        language = target_doc.get("language") or self._language()
+        self._resolved_language = language
         contact = sync_lead_contact(
             target_doc, str(email), self.contact_values, self.contact_rules, language
         )

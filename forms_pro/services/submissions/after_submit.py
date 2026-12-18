@@ -63,7 +63,7 @@ def record_subscriptions(processor, submission_name: str, email: Any) -> list[st
         request_subscription,
     )
 
-    language = processor._language()
+    language = getattr(processor, "_resolved_language", None) or processor._language()
     if language and language not in languages():
         language = None
     source = _("Form: {0}").format(processor.form_doc.title or processor.form_id)[:140]

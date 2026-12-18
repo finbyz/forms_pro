@@ -46,20 +46,6 @@ export const createNewForm = async (
   return form.data;
 };
 
-/** The form name doubles as the DocType name, so it must be unique. */
-export const checkFormNameAvailable = async (
-  form_name: string
-): Promise<{ name: string; available: boolean }> => {
-  const check = createResource({
-    url: "forms_pro.utils.form_generator.check_form_name_available",
-    makeParams() {
-      return { form_name };
-    },
-  });
-  await check.fetch();
-  return check.data;
-};
-
 /**
  * The target DocType to pre-fill in the "Build a form" dialog (Ch.17 FB-10).
  *

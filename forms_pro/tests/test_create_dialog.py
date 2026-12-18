@@ -15,7 +15,6 @@ from forms_pro.tests.factories.linked_form_doctype_factory import LinkedFormDoct
 from forms_pro.tests.factories.user_factory import UserFactory
 from forms_pro.utils.form_generator import (
     FormGenerator,
-    check_form_name_available,
     create_form_with_doctype,
     doctype_name_for,
 )
@@ -77,10 +76,6 @@ class TestFormNames(IntegrationTestCase):
         title = existing.name
         first = existing.name
         self.assertEqual(doctype_name_for(title), f"{first} 2")
-        # The check no longer blocks the title, it only reports the DocType name.
-        result = check_form_name_available(title)
-        self.assertTrue(result["available"])
-        self.assertEqual(result["doctype_name"], f"{first} 2")
 
     def test_form_with_a_dot_keeps_its_title(self):
         user = _new_user(self, "with_forms_pro_role")
