@@ -24,11 +24,11 @@ function goToSubmissions() {
     }
 }
 
-const publicBase = usePublicFormBase();
+const { publicBase, loading: addressLoading } = usePublicFormBase();
 
 function copyLink() {
     const route = formData.value?.route;
-    if (route) {
+    if (route && !addressLoading.value) {
         const url = `${publicBase.value}/forms/p/${route}`;
         copy(url);
         toast.success("Form link copied to clipboard");
@@ -155,6 +155,7 @@ function openTargetRecord(doctype?: string, name?: string) {
             <Button
                 variant="outline"
                 size="sm"
+                :disabled="addressLoading"
                 @click="copyLink"
             >
                 <template #prefix>

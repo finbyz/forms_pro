@@ -20,9 +20,9 @@ const publicPath = computed(() => {
     return route ? `/forms/p/${route}` : "";
 });
 
-const publicBase = usePublicFormBase();
+const { publicBase, loading: addressLoading } = usePublicFormBase();
 const fullPublicUrl = computed(() => {
-    if (!publicPath.value) return "";
+    if (!publicPath.value || addressLoading.value) return "";
     return `${publicBase.value}${publicPath.value}`;
 });
 
@@ -168,6 +168,7 @@ function openForm() {
                             variant="outline"
                             class="flex-1"
                             size="sm"
+                            :disabled="!fullPublicUrl"
                             @click="copyLink"
                         >
                             <template #prefix>

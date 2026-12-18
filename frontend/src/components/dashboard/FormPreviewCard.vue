@@ -19,9 +19,9 @@ const statusTheme = computed(() =>
 );
 const submissionCount = computed<number>(() => props.form.submission_count ?? 0);
 
-const publicBase = usePublicFormBase();
+const { publicBase, loading: addressLoading } = usePublicFormBase();
 const publicUrl = computed(() =>
-    props.form.route ? `${publicBase.value}/forms/p/${props.form.route}` : ""
+    props.form.route && !addressLoading.value ? `${publicBase.value}/forms/p/${props.form.route}` : ""
 );
 
 /** "3 hours ago" style, because an exact timestamp isn't what you scan for. */
@@ -152,7 +152,13 @@ async function copyLink() {
                     </Button>
                 </Tooltip>
                 <Tooltip v-if="props.form.route" text="Copy public link" placement="bottom">
-                    <Button variant="ghost" size="sm" aria-label="Copy public link" @click="copyLink">
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        aria-label="Copy public link"
+                        :disabled="!publicUrl"
+                        @click="copyLink"
+                    >
                         <Link2 class="size-4" aria-hidden="true" />
                     </Button>
                 </Tooltip>

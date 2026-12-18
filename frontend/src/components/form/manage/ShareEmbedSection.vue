@@ -29,10 +29,10 @@ const embedWidth = ref("100%");
 const embedBorder = ref(true);
 const embedLang = ref("");
 
-const publicBase = usePublicFormBase();
+const { publicBase, loading: addressLoading } = usePublicFormBase();
 const fullPublicUrl = computed(() => {
     const route = formRoute.value;
-    if (!route) return "";
+    if (!route || addressLoading.value) return "";
     return `${publicBase.value}/forms/p/${route}`;
 });
 
@@ -52,6 +52,7 @@ const fullPublicUrl = computed(() => {
 const embedCode = computed(() => {
     const route = formRoute.value;
     if (!route) return "<!-- Form URL not available -->";
+    if (addressLoading.value) return "<!-- Loading the public form address -->";
 
     const origin = publicBase.value;
     const src = `${origin}/api/method/forms_pro.api.v1.public.get_embed_script`;
@@ -94,7 +95,7 @@ function handleCopyUrl() {
 }
 
 function handleCopyEmbed() {
-    if (embedCode.value) {
+    if (fullPublicUrl.value) {
         copyEmbed(embedCode.value);
         toast.success("Embed HTML code copied to clipboard");
     }

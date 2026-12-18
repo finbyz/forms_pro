@@ -21,9 +21,9 @@ const publicPath = computed(() => {
     return route ? `/forms/p/${route}` : "";
 });
 
-const publicBase = usePublicFormBase();
+const { publicBase, loading: addressLoading } = usePublicFormBase();
 const fullPublicUrl = computed(() => {
-    if (!publicPath.value) return "";
+    if (!publicPath.value || addressLoading.value) return "";
     return `${publicBase.value}${publicPath.value}`;
 });
 
@@ -41,7 +41,7 @@ const deskFormUrl = computed(() => {
 });
 
 function openLiveForm() {
-    if (publicPath.value) {
+    if (fullPublicUrl.value) {
         window.open(fullPublicUrl.value, "_blank");
     }
 }
@@ -58,6 +58,7 @@ const dropdownItems = computed(() => [
         label: "Copy Public URL",
         icon: "copy",
         onClick: copyUrl,
+        disabled: !fullPublicUrl.value,
     },
     {
         label: `View DocType (${formData.value?.target_doctype || "Desk"})`,
@@ -147,7 +148,7 @@ const dropdownItems = computed(() => [
                     <Button
                         variant="outline"
                         size="md"
-                        :disabled="!isPublished || !publicPath"
+                        :disabled="!isPublished || !fullPublicUrl"
                         @click="openLiveForm"
                     >
                         <template #prefix>
